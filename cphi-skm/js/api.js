@@ -69,7 +69,7 @@ const Master = {
       if (c) { this.data = c; UI.toast('Mode offline: memakai data tersimpan'); }
       else throw e;
     }
-    this.loaded = true; this.pid = pid;
+    this.loaded = true; this.pid = pid; this.t = Date.now();
     Theme.apply(this.data.settings);
     return this.data;
   },

@@ -464,3 +464,66 @@ code.snip { display: block; background: #0f172a; color: #e2e8f0; padding: 12px; 
 .lg-check .li { color: var(--ink); }
 .inp.mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; }
 .hp { position: absolute !important; left: -9999px !important; width: 1px; height: 1px; opacity: 0; }
+
+/* ===================== v2.1: Tur & tips ===================== */
+.tour { position: fixed; inset: 0; z-index: 200; }
+.tour-hole { position: fixed; border-radius: 14px; box-shadow: 0 0 0 9999px rgba(15,23,42,.62); transition: all .25s ease; pointer-events: none; outline: 3px solid #fff; }
+.tour-pop { position: fixed; background: #fff; border-radius: 18px; padding: 14px 16px 12px; box-shadow: 0 18px 50px rgba(0,0,0,.35); transition: top .25s, left .25s; animation: tpop .25s ease; }
+.tour-pop.center { left: 50% !important; top: 50% !important; transform: translate(-50%, -50%); width: min(360px, calc(100vw - 32px)); }
+@keyframes tpop { from { opacity: 0; transform: translateY(6px); } }
+.tour-pop.center { animation: none; }
+.tour-head { display: flex; align-items: center; gap: 8px; font-size: 16px; }
+.tour-head b { flex: 1; }
+.tour-ico { width: 34px; height: 34px; border-radius: 11px; background: var(--pri-soft); color: var(--pri); display: grid; place-items: center; flex: none; }
+.tour-ico svg { width: 20px; height: 20px; }
+.tour-x { border: 0; background: none; cursor: pointer; color: #94a3b8; padding: 4px; } .tour-x svg { width: 18px; height: 18px; }
+.tour-body { font-size: 14.5px; line-height: 1.55; color: var(--ink); margin: 8px 0 12px; }
+.tour-foot { display: flex; align-items: center; gap: 8px; }
+.tour-dots { flex: 1; display: flex; gap: 4px; } .tour-dots i { width: 7px; height: 7px; border-radius: 50%; background: #cbd5e1; } .tour-dots i.on { background: var(--pri); width: 18px; border-radius: 99px; }
+.tour-help { position: fixed; left: 14px; bottom: calc(var(--nav-h, 64px) + var(--safe-b, 0px) + 14px); z-index: 40; width: 44px; height: 44px; border-radius: 50%; border: 0; background: #fff; color: var(--pri); box-shadow: 0 6px 18px rgba(0,0,0,.18); display: grid; place-items: center; cursor: pointer; }
+.tour-help svg { width: 24px; height: 24px; }
+body.kiosk .tour-help, body.respond .tour-help { display: none; }
+
+/* ===================== v2.1: Beranda ramah & panduan langkah ===================== */
+.hero-ramah .name { font-size: 22px; } .hero-ramah .hello { font-size: 14px; opacity: .9; margin-top: 2px; }
+.aksi-besar { display: grid; gap: 10px; margin-top: -28px; position: relative; z-index: 2; }
+.ab { display: flex; align-items: center; gap: 12px; background: #fff; border-radius: 18px; padding: 14px 16px; box-shadow: var(--shadow); color: var(--ink); text-decoration: none; border: 0; text-align: left; font: inherit; cursor: pointer; width: 100%; }
+.ab > svg:first-child { width: 30px; height: 30px; color: var(--pri); flex: none; }
+.ab b { display: block; font-size: 16px; } .ab span { display: block; font-size: 13px; color: var(--ink-2); }
+.ab .ab-step { color: var(--pri); font-weight: 700; margin-top: 2px; }
+.ab-pri { background: linear-gradient(135deg, var(--pc, var(--pri)), var(--pri-2)); color: #fff; }
+.ab-pri > svg:first-child, .ab-pri span, .ab-pri .ab-step { color: #fff; } .ab-pri .chev { color: #fff; }
+.seg.txt button { font-size: 12.5px; padding: 6px 12px; }
+.mini-step { display: flex; gap: 4px; } .mini-step i { flex: 1; height: 6px; border-radius: 99px; background: #e2e8f0; }
+.mini-step i.done { background: #22c55e; } .mini-step i.now { background: var(--tc); }
+.pj-langkah { font-weight: 750; font-size: 13.5px; display: flex; align-items: center; gap: 4px; } .pj-langkah svg { width: 16px; height: 16px; }
+.pj-foot { display: flex; align-items: center; justify-content: space-between; } .pj-foot .btn svg { width: 14px; height: 14px; }
+.mini-ico { width: 15px; height: 15px; color: #94a3b8; }
+.big-ico { width: 54px; height: 54px; color: var(--pri); }
+.num-c { width: 20px; height: 20px; border-radius: 50%; color: #fff; font-size: 11px; display: grid; place-items: center; }
+.stepper { display: flex; justify-content: space-between; margin: 16px 0 12px; position: relative; }
+.stepper::before { content: ""; position: absolute; left: 10%; right: 10%; top: 19px; height: 3px; background: #e2e8f0; z-index: 0; }
+.st { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 5px; border: 0; background: none; cursor: pointer; position: relative; z-index: 1; padding: 0; font: inherit; }
+.st-c { width: 40px; height: 40px; border-radius: 50%; background: #fff; border: 3px solid #e2e8f0; color: #94a3b8; display: grid; place-items: center; font-weight: 800; font-size: 16px; transition: transform .15s; }
+.st-c svg { width: 20px; height: 20px; }
+.st.done .st-c { background: #22c55e; border-color: #22c55e; color: #fff; }
+.st.now .st-c { background: var(--tc); border-color: var(--tc); color: #fff; box-shadow: 0 0 0 6px color-mix(in srgb, var(--tc) 22%, transparent); animation: denyut 2s infinite; }
+@keyframes denyut { 50% { box-shadow: 0 0 0 10px color-mix(in srgb, var(--tc) 8%, transparent); } }
+.st.sel .st-c { transform: scale(1.12); }
+.st-l { font-size: 11.5px; font-weight: 650; color: var(--ink-2); } .st.now .st-l, .st.sel .st-l { color: var(--ink); font-weight: 800; }
+.step-now { border-top: 6px solid var(--tc); }
+.sn-head { display: flex; align-items: center; gap: 12px; }
+.sn-ico { width: 52px; height: 52px; border-radius: 16px; background: color-mix(in srgb, var(--tc) 14%, #fff); color: var(--tc); display: grid; place-items: center; flex: none; }
+.sn-ico svg { width: 28px; height: 28px; }
+.sn-kecil { font-size: 12px; font-weight: 700; color: var(--tc); text-transform: uppercase; letter-spacing: .3px; }
+.step-now h2 { font-size: 19px; margin: 2px 0 0; line-height: 1.25; }
+.step-now p { font-size: 15px; line-height: 1.5; margin: 12px 0; }
+.sn-next svg { width: 18px; height: 18px; color: #16a34a; vertical-align: -3px; }
+.target-bar { margin: 12px 0; } .pbar.big { height: 12px; margin-top: 6px; }
+.ceklist .li { text-decoration: none; color: inherit; }
+.ceklist .ck { width: 28px; height: 28px; border-radius: 50%; border: 2.5px solid #cbd5e1; display: grid; place-items: center; flex: none; }
+.ceklist .ok .ck { background: #22c55e; border-color: #22c55e; color: #fff; } .ceklist .ck svg { width: 16px; height: 16px; }
+.ceklist .ok .li-t { color: var(--ink-2); text-decoration: line-through; text-decoration-color: #94a3b8; }
+.menu-grup .mg { margin-bottom: 12px; } .menu-grup .mg-h { font-size: 12.5px; font-weight: 800; color: var(--ink-2); text-transform: uppercase; letter-spacing: .4px; margin: 0 4px 6px; }
+.tour-help { width: 40px; height: 40px; opacity: .92; } .tour-help svg { width: 22px; height: 22px; }
+.bnav:not(:has(.fab)) { grid-template-columns: repeat(4, 1fr); }

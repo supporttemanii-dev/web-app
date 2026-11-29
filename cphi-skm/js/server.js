@@ -150,12 +150,20 @@ var Server = (function () {
     forms.forEach(function (f) { try { n += hitungRespons(DB, getForm(DB, f.id)); } catch (e) { } });
     var tasks = DB.rows('tasks').filter(function (t) { return t.project_id === p.id; });
     var mem = DB.rows('members').filter(function (m) { return m.project_id === p.id; });
+    var nFk = DB.rows('faskes').filter(function (f) { return f.project_id === p.id; }).length;
+    var nUn = DB.rows('units').filter(function (u) { return u.project_id === p.id; }).length;
+    var target = 0, nAktif = 0;
+    forms.forEach(function (f) { if (f.status !== 'aktif') return; nAktif++; try { target += Core.sampelKrejcie(getForm(DB, f.id).populasi); } catch (e) { } });
+    /* Langkah otomatis: 0 siapkan → 1 kumpulkan (sudah ada tempat & kuesioner aktif) → 2 periksa (target sampel tercapai); tahap manual dipakai bila lebih jauh */
+    var auto = (nFk && nAktif) ? ((target && n >= target) ? 2 : 1) : 0;
+    var manual = Math.max(0, Core.TAHAP.map(function (t) { return t.id; }).indexOf(p.tahap || 'persiapan'));
     return {
       id: p.id, nama: p.nama, deskripsi: p.deskripsi, pemilik: p.pemilik, tahap: p.tahap || 'persiapan', warna: p.warna || '#0572b5',
       dashboard_publik: T(p.dashboard_publik), isi_publik: T(p.isi_publik), arsip: T(p.arsip), paket: p.paket, dibuat: p.dibuat, diubah: p.diubah, kop: J(p.kop, {}),
       peran: peran(DB, user, p.id), forms: forms.length, forms_aktif: forms.filter(function (f) { return f.status === 'aktif'; }).length, respons: n,
       anggota: mem.length + 1, tugas: tasks.length, tugas_selesai: tasks.filter(function (t) { return t.status === 'selesai'; }).length,
-      tugas_saya: user ? tasks.filter(function (t) { return lower(t.pic) === user.email && t.status !== 'selesai'; }).length : 0
+      tugas_saya: user ? tasks.filter(function (t) { return lower(t.pic) === user.email && t.status !== 'selesai'; }).length : 0,
+      faskes: nFk, units: nUn, target: target, langkah: Math.max(auto, manual)
     };
   }
 

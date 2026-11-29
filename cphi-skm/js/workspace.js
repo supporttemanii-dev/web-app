@@ -134,63 +134,68 @@ const WS = {
   },
 
   /* =============== WORKSPACE: daftar proyek =============== */
-  view: localStorage.getItem('skm_wsview') || 'kartu',
+  view: localStorage.getItem('skm_wsview') === 'papan' ? 'papan' : 'kartu',
   async home() {
     const u = Session.user;
     const sa = u.role === 'superadmin', ko = u.role === 'koordinator' || sa;
-    App.view(`<div class="hero"><div class="wrap"><div class="hero-top">${UI.logo(App.pubSettings)}<div class="grow"><div class="hello">Workspace</div><div class="name">${esc(u.nama || u.email)}</div></div>
+    const nama = String(u.nama || u.email).split(/\s|—/)[0];
+    App.view(`<div class="hero hero-ramah"><div class="wrap"><div class="hero-top">${UI.logo(App.pubSettings)}<div class="grow"><div class="name">Halo, ${esc(nama)}!</div><div class="hello">Mau mengerjakan apa hari ini?</div></div>
       <a href="#/profil" class="avatar">${inisial(u.nama || u.email)}</a></div></div></div>
-      <div class="wrap"><div class="wallet" id="w-sum">${UI.loader()}</div>
-      ${sa ? `<div class="tiles mt" style="grid-template-columns:repeat(4,1fr)">
+      <div class="wrap"><div id="w-aksi" class="aksi-besar">${UI.loader()}</div>
+      ${sa ? `<div class="sec-title"><h3>Admin aplikasi</h3></div><div class="tiles" style="grid-template-columns:repeat(4,1fr)">
         <a class="tile" href="#/pengguna"><div class="t-ico c5">${I('users')}</div><div class="t-lbl">Akun Pengguna</div><span class="badge hidden" data-pend></span></a>
         <a class="tile" href="#/pesanan"><div class="t-ico c3">${I('cart')}</div><div class="t-lbl">Pesanan Paket</div><span class="badge hidden" data-ord></span></a>
         <a class="tile" href="#/pengaturan"><div class="t-ico c9">${I('gear')}</div><div class="t-lbl">Pengaturan</div></a>
         <a class="tile" href="#/paket/mandiri"><div class="t-ico c7">${I('gift')}</div><div class="t-lbl">Paket Layanan</div></a></div>` : ''}
-      <div class="sec-title"><h3>${sa ? 'Semua proyek' : 'Proyek saya'}</h3><div class="seg sm" id="w-v"><button data-v="kartu" class="${this.view === 'kartu' ? 'on' : ''}">${I('build')}</button><button data-v="papan" class="${this.view === 'papan' ? 'on' : ''}">${I('kanban')}</button></div></div>
+      <div class="sec-title"><h3>${sa ? 'Semua proyek' : 'Proyek saya'}</h3><div class="seg sm txt" id="w-v"><button data-v="kartu" class="${this.view === 'kartu' ? 'on' : ''}">Daftar</button><button data-v="papan" class="${this.view === 'papan' ? 'on' : ''}">Per langkah</button></div></div>
       <div id="w-body">${UI.loader()}</div>
-      ${ko ? '' : `<div class="card small mt" style="background:var(--pri-soft);box-shadow:none">Ingin membuat proyek survei sendiri? Akun Anda adalah <b>Anggota Tim</b>. <a href="#/paket/uji_coba"><b>Lihat paket</b></a> untuk menjadi Project Koordinator.</div>`}
-      <div style="height:14px"></div></div>${ko ? `<button class="fab-new" id="w-new">${I('plus')} Proyek baru</button>` : ''}`);
+      <div class="wallet mt" id="w-sum"></div>
+      ${ko ? '' : `<div class="card small mt" style="background:var(--pri-soft);box-shadow:none">Ingin membuat survei sendiri? <a href="#/paket/uji_coba"><b>Lihat paket</b></a> untuk menjadi Project Koordinator.</div>`}
+      <div style="height:70px"></div></div>${ko ? `<button class="fab-new" id="w-new">${I('plus')} Proyek baru</button>` : ''}`);
     $$('#w-v button').forEach(b => b.onclick = () => { this.view = b.dataset.v; localStorage.setItem('skm_wsview', this.view); WS.home(); });
     const nb = $('#w-new'); if (nb) nb.onclick = () => WS.editProyek();
     let d;
-    try { d = await API.call('myProjects'); } catch (e) { $('#w-body').innerHTML = `<div class="card">${UI.empty(e.message, 'x')}</div>`; return; }
+    try { d = await API.call('myProjects'); } catch (e) { $('#w-body').innerHTML = `<div class="card">${UI.empty(e.message, 'x')}</div>`; $('#w-aksi').innerHTML = ''; return; }
     const list = d.projects.filter(p => !p.arsip), arsip = d.projects.filter(p => p.arsip);
     const k = d.kuota, tugasSaya = list.reduce((a, p) => a + p.tugas_saya, 0);
-    $('#w-sum').innerHTML = `<div class="w-item"><div class="w-val">${list.length}</div><div class="w-lbl">Proyek aktif</div></div>
-      <div class="w-item"><div class="w-val">${fmt.n(list.reduce((a, p) => a + p.respons, 0))}</div><div class="w-lbl">Respons</div></div>
-      <div class="w-item"><div class="w-val">${tugasSaya}</div><div class="w-lbl">Tugas saya</div></div>
-      ${u.role === 'koordinator' ? `<div class="w-full"><span class="chip">${esc(k.nama)}</span><div class="grow small">Kuota proyek: <b>${d.dimiliki}/${k.proyek || '∞'}</b>${k.berakhir ? ' · berlaku s.d. ' + fmt.date(k.berakhir) : ''}</div><a href="#/paket/${k.paket === 'uji_coba' ? 'mandiri' : k.paket}" class="btn sm ghost">Paket</a></div>` : ''}`;
+    /* Aksi besar: lanjutkan proyek terakhir, tugasku, buat proyek */
+    const last = list.find(p => p.id === localStorage.getItem('skm_proj_last')) || list.find(p => p.langkah < 4) || list[0];
+    const aksi = [];
+    if (last) { const t = Core.TAHAP[Math.min(last.langkah, 4)]; aksi.push(`<a class="ab ab-pri" href="#/p/${last.id}" style="--pc:${esc(last.warna)}">${I('rocket')}<div class="grow"><b>Lanjutkan proyek</b><span>${esc(last.nama)}</span><span class="ab-step">Langkah ${Math.min(last.langkah, 4) + 1} dari 5 · ${esc(t.panjang)}</span></div>${I('chev', 'chev')}</a>`); }
+    if (tugasSaya) { const pt = list.find(p => p.tugas_saya); aksi.push(`<a class="ab" href="#/p/${pt.id}" data-tugas="${pt.id}">${I('task')}<div class="grow"><b>Tugasku</b><span>${tugasSaya} tugas belum selesai</span></div>${I('chev', 'chev')}</a>`); }
+    if (ko) aksi.push(`<button class="ab" id="ab-new">${I('plus')}<div class="grow"><b>Buat proyek baru</b><span>Mulai survei baru dalam 5 langkah mudah</span></div>${I('chev', 'chev')}</button>`);
+    $('#w-aksi').innerHTML = aksi.join('') || '';
+    const an = $('#ab-new'); if (an) an.onclick = () => WS.editProyek();
+    $$('[data-tugas]').forEach(x => x.onclick = e => { e.preventDefault(); Session.setProj(x.dataset.tugas); location.hash = '#/tugas'; });
+    $('#w-sum').innerHTML = `<div class="w-item"><div class="w-val">${list.length}</div><div class="w-lbl">Proyek</div></div>
+      <div class="w-item"><div class="w-val">${fmt.n(list.reduce((a, p) => a + p.respons, 0))}</div><div class="w-lbl">Jawaban masuk</div></div>
+      <div class="w-item"><div class="w-val">${tugasSaya}</div><div class="w-lbl">Tugasku</div></div>
+      ${u.role === 'koordinator' ? `<div class="w-full"><span class="chip">${esc(k.nama)}</span><div class="grow small">Boleh membuat <b>${k.proyek || 'tak terbatas'}</b> proyek · sudah dipakai ${d.dimiliki}${k.berakhir ? ' · berlaku s.d. ' + fmt.date(k.berakhir) : ''}</div></div>` : ''}`;
     if (sa) {
       API.call('users').then(us => { const n = us.filter(x => x.status === 'menunggu').length; $$('[data-pend]').forEach(b => { b.textContent = n; b.classList.toggle('hidden', !n); }); }).catch(() => { });
       API.call('orders').then(os => { const n = os.filter(x => x.status === 'baru').length; $$('[data-ord]').forEach(b => { b.textContent = n; b.classList.toggle('hidden', !n); }); }).catch(() => { });
     }
     const body = $('#w-body');
     if (!list.length) {
-      body.innerHTML = `<div class="card">${UI.empty(ko ? 'Belum ada proyek. Buat proyek pertama Anda untuk mulai menyusun survei.' : 'Anda belum tergabung di proyek mana pun. Minta Koordinator mengirim tautan undangan.', 'folder')}${ko ? `<button class="btn block" onclick="WS.editProyek()">${I('plus')} Buat proyek</button>` : ''}</div>`;
+      body.innerHTML = `<div class="card center">${I('folder', 'big-ico')}<h3>Belum ada proyek</h3><p class="muted">${ko ? 'Proyek adalah wadah untuk satu kegiatan survei. Yuk buat yang pertama!' : 'Minta Koordinator mengirimkan tautan undangan kepadamu.'}</p>${ko ? `<button class="btn lg block" onclick="WS.editProyek()">${I('plus')} Buat proyek pertama</button>` : ''}</div>`;
     } else if (this.view === 'papan') {
-      body.innerHTML = `<div class="kanban">${Core.TAHAP.map(t => { const ps = list.filter(p => (p.tahap || 'persiapan') === t.id); return `<div class="kb-col" data-col="${t.id}"><div class="kb-h"><span class="dotc" style="background:${t.warna}"></span>${esc(t.nama)}<span class="kb-n">${ps.length}</span></div><div class="kb-list">${ps.map(p => WS.kartuProyek(p, true)).join('') || '<div class="kb-empty">—</div>'}</div></div>`; }).join('')}</div>
-        <p class="help center">Seret kartu ke kolom lain (desktop) atau ketuk ⋯ untuk memindahkan tahap.</p>`;
-      WS.dnd(body, '.pj-card', '.kb-col', async (id, col) => { await API.call('projectSave', { row: { id, tahap: col } }); WS.home(); }, el => Core.bisa(el.dataset.peran, 'tugas'));
+      body.innerHTML = `<div class="kanban">${Core.TAHAP.map((t, i) => { const ps = list.filter(p => Math.min(p.langkah, 4) === i); return `<div class="kb-col"><div class="kb-h"><span class="num-c" style="background:${t.warna}">${i + 1}</span>${esc(t.nama)}<span class="kb-n">${ps.length}</span></div><div class="kb-list">${ps.map(p => WS.kartuProyek(p, true)).join('') || '<div class="kb-empty">—</div>'}</div></div>`; }).join('')}</div>`;
     } else {
       body.innerHTML = `<div class="pj-grid">${list.map(p => WS.kartuProyek(p)).join('')}</div>`;
     }
     if (arsip.length) body.insertAdjacentHTML('beforeend', `<details class="mt"><summary class="small muted" style="cursor:pointer">Arsip (${arsip.length})</summary><div class="pj-grid mt">${arsip.map(p => WS.kartuProyek(p)).join('')}</div></details>`);
-    $$('.pj-card', body).forEach(c => c.onclick = e => { if (e.target.closest('[data-menu]')) return; location.hash = '#/p/' + c.dataset.id; });
-    $$('[data-menu]', body).forEach(b => b.onclick = () => {
-      const p = d.projects.find(x => x.id === b.dataset.menu);
-      const s = UI.sheet(`<div class="list">${Core.TAHAP.map(t => `<div class="li" data-t="${t.id}"><span class="dotc" style="background:${t.warna}"></span><div class="grow li-t">${esc(t.nama)}</div>${p.tahap === t.id ? I('check') : ''}</div>`).join('')}</div>`, { title: 'Pindahkan tahap' });
-      $$('[data-t]', s).forEach(x => x.onclick = async () => { s.remove(); await API.call('projectSave', { row: { id: p.id, tahap: x.dataset.t } }); WS.home(); });
-    });
+    $$('.pj-card', body).forEach(c => c.onclick = () => location.hash = '#/p/' + c.dataset.id);
   },
 
   kartuProyek(p, mini) {
-    const t = tahap(p.tahap), pr = p.tugas ? Math.round(p.tugas_selesai / p.tugas * 100) : 0;
-    return `<div class="pj-card" data-id="${p.id}" data-peran="${p.peran || ''}" ${Core.bisa(p.peran, 'tugas') ? 'draggable="true"' : ''} style="--pc:${esc(p.warna || '#0572b5')}">
-      <div class="pj-top"><span class="pj-dot"></span><div class="grow pj-name">${esc(p.nama)}</div>${Core.bisa(p.peran, 'tugas') ? `<button class="ibtn sm" data-menu="${p.id}" title="Pindah tahap">${I('dots')}</button>` : ''}</div>
-      ${mini ? '' : `<div class="pj-desc">${esc(p.deskripsi || '')}</div>`}
-      <div class="pj-meta">${mini ? '' : `<span class="chip" style="background:${t.warna}1a;color:${t.warna}">${esc(t.nama)}</span>`}${peranChip(p.peran)}${p.isi_publik ? `<span class="chip ok" title="Pengisian publik">${I('globe')}</span>` : `<span class="chip gray" title="Hanya anggota">${I('lock')}</span>`}${p.dashboard_publik ? `<span class="chip ok" title="Dashboard publik">${I('pie')}</span>` : ''}</div>
-      <div class="pj-stats"><span>${I('clip')} ${p.forms_aktif}/${p.forms} form</span><span>${I('users')} ${p.anggota}</span><span>${I('chart')} ${fmt.n(p.respons)}</span>${p.tugas_saya ? `<span class="warnc">${I('task')} ${p.tugas_saya} tugas saya</span>` : ''}</div>
-      ${p.tugas ? `<div class="pbar"><i style="width:${pr}%"></i></div><div class="small muted">${p.tugas_selesai}/${p.tugas} tugas selesai</div>` : ''}</div>`;
+    const L = Math.min(p.langkah || 0, 4), t = Core.TAHAP[L];
+    const peranTeks = { pemilik: 'Koordinator', datamanager: 'Data Manager', enumerator: 'Enumerator', pengamat: 'Pengamat' }[p.peran] || '';
+    return `<div class="pj-card" data-id="${p.id}" style="--pc:${esc(p.warna || '#0572b5')}">
+      <div class="pj-top"><span class="pj-dot"></span><div class="grow pj-name">${esc(p.nama)}</div>${p.isi_publik ? '' : `<span title="Hanya anggota">${I('lock', 'mini-ico')}</span>`}</div>
+      <div class="mini-step">${Core.TAHAP.map((x, i) => `<i class="${i < L || L === 4 ? 'done' : i === L ? 'now' : ''}" style="--tc:${x.warna}"></i>`).join('')}</div>
+      <div class="pj-langkah" style="color:${t.warna}">${L === 4 ? I('check') + ' Selesai' : `Langkah ${L + 1} dari 5 · ${esc(t.panjang)}`}</div>
+      ${mini ? '' : `<div class="pj-stats"><span>${I('chart')} ${fmt.n(p.respons)}${p.target ? ' / ' + fmt.n(p.target) : ''} jawaban</span><span>${I('users')} ${p.anggota} orang</span>${p.tugas_saya ? `<span class="warnc">${I('task')} ${p.tugas_saya} tugasku</span>` : ''}</div>
+      <div class="pj-foot"><span class="small muted">Kamu: ${esc(peranTeks)}</span><span class="btn sm">Buka ${I('chev')}</span></div>`}</div>`;
   },
 
   /* Drag & drop sederhana (HTML5) untuk desktop */
@@ -215,7 +220,7 @@ const WS = {
     const s = UI.sheet(`<div class="field"><label>Nama proyek *</label><input class="inp" id="pj-n" value="${esc(p.nama || '')}" placeholder="mis. SKM Puskesmas Semester I 2027"></div>
       <div class="field"><label>Deskripsi</label><textarea class="inp" id="pj-d" rows="2">${esc(p.deskripsi || '')}</textarea></div>
       <div class="field"><label>Warna</label><div class="row wrap" id="pj-w" style="gap:8px">${WARNA.map(w => `<button type="button" class="swatch ${p.warna === w ? 'on' : ''}" data-w="${w}" style="background:${w}"></button>`).join('')}</div></div>
-      <div class="field"><label>Tahap</label><select class="inp" id="pj-t">${UI.opts(Core.TAHAP, p.tahap)}</select></div>
+      <div class="field"><label>Langkah saat ini</label><select class="inp" id="pj-t">${Core.TAHAP.map((t, i) => `<option value="${t.id}" ${p.tahap === t.id ? 'selected' : ''}>${i + 1}. ${esc(t.panjang)}</option>`).join('')}</select><div class="help">Biasanya berpindah otomatis. Ubah di sini hanya bila perlu.</div></div>
       <div class="sec-title" style="margin:14px 0 6px"><h3 style="font-size:14px">Visibilitas</h3></div>
       <label class="switch"><span><b>Pengisian publik</b><br><span class="small muted">Siapa pun dengan link/QR dapat mengisi survei aktif. Matikan bila hanya petugas proyek yang mengisi.</span></span><input type="checkbox" id="pj-ip" ${p.isi_publik ? 'checked' : ''}></label>
       <label class="switch"><span><b>Dashboard publik</b><br><span class="small muted">${pk.dashboard_publik ? 'Hasil agregat tampil di beranda publik & dapat di-embed.' : 'Tidak tersedia pada paket ' + esc(pk.nama) + '.'}</span></span><input type="checkbox" id="pj-dp" ${p.dashboard_publik ? 'checked' : ''} ${pk.dashboard_publik || Session.is('superadmin') ? '' : 'disabled'}></label>
@@ -250,39 +255,99 @@ const WS = {
     };
   },
 
-  /* =============== BERANDA PROYEK =============== */
+  /* =============== BERANDA PROYEK: panduan 5 langkah =============== */
+  lihatLangkah: null,
+  ceklist(M) {
+    const p = M.project, aktif = M.forms.filter(f => f.status === 'aktif');
+    const n = p.respons || 0, tg = p.target || 0, L = Math.min(p.langkah || 0, 4);
+    return [
+      [ // 1 Siapkan
+        { ok: M.faskes.length > 0, teks: 'Tambahkan Puskesmas / Rumah Sakit', href: '#/faskes', tip: 'Tulis nama tempat layanan yang akan disurvei.', perm: 'kelola' },
+        { ok: M.units.length > 0, teks: 'Tambahkan unit layanan (Poli, Farmasi, …)', href: '#/faskes', tip: 'Buka tempat layanan, lalu ketuk “Isi unit standar”.', perm: 'kelola' },
+        { ok: M.forms.length > 0, teks: 'Buat kuesioner', href: '#/forms/new?tpl=standar', tip: 'Paling mudah pakai Instrumen Standar (9 pertanyaan resmi).', perm: 'kelola' },
+        { ok: aktif.length > 0, teks: 'Nyalakan kuesioner (status Aktif)', href: '#/forms', tip: 'Buka kuesioner → Pengaturan → pilih Aktif → Simpan.', perm: 'kelola' },
+        { ok: M.periods.length > 0, teks: 'Buat periode survei', href: '#/periode', tip: 'Misalnya “Semester I 2027”.', opsional: true, perm: 'kelola' },
+        { ok: M.members.length > 1, teks: 'Ajak tim', href: '#/anggota', tip: 'Undang petugas yang akan membantu.', opsional: true, perm: 'kelola' }
+      ],
+      [ // 2 Kumpulkan
+        { ok: n > 0, teks: 'Sebarkan QR code / tautan survei', href: '#/bagikan', tip: 'Tempel QR di ruang tunggu atau kirim lewat WhatsApp.', perm: 'kelola' },
+        { ok: n > 0, teks: 'Jawaban pertama masuk', href: '#/isi', tip: 'Petugas juga bisa mewawancarai pasien lewat Isi Survei.', perm: 'isi' },
+        tg ? { ok: n >= tg, teks: `Capai target ${fmt.n(tg)} jawaban (sekarang ${fmt.n(n)})`, href: '#/isi', tip: 'Target dihitung dari jumlah pasien (rumus Krejcie & Morgan).', perm: 'isi' }
+          : { ok: L > 1, teks: 'Tentukan target jawaban', href: '#/forms', tip: 'Isi “Populasi” di Pengaturan kuesioner agar target dihitung otomatis.', opsional: true, perm: 'kelola' }
+      ],
+      [ // 3 Periksa
+        { ok: L > 2, teks: 'Periksa data: tandai Valid / Ditolak', href: '#/data', tip: 'Buang jawaban ganda atau yang tidak masuk akal.', perm: 'data' },
+        { ok: L > 2, teks: 'Lihat dashboard hasil', href: '#/dashboard', tip: 'Lihat nilai IKM dan unsur yang masih rendah.', perm: 'agregat' }
+      ],
+      [ // 4 Laporkan
+        { ok: L > 3, teks: 'Buat & unduh laporan', href: '#/laporan', tip: 'Pilih “Lengkap”, lalu unduh PDF/Word.', perm: 'agregat' },
+        { ok: L > 3 || p.dashboard_publik, teks: 'Umumkan hasil (dashboard publik)', href: '#/embed', tip: 'Tampilkan hasil di website instansi.', opsional: true, perm: 'kelola' }
+      ],
+      []
+    ];
+  },
   async proyek(parts) {
-    if (parts[1] && parts[1] !== Session.proj) Session.setProj(parts[1]);
-    const M = await Master.load();
-    const p = M.project, t = tahap(p.tahap), pk = M.paket || {};
+    if (parts[1] && parts[1] !== Session.proj) { Session.setProj(parts[1]); WS.lihatLangkah = null; }
+    const M = await Master.load(!Master.t || Date.now() - Master.t > 30000); // data segar, tapi tidak memanggil server berulang-ulang
+    const p = M.project, pk = M.paket || {}, peran = M.myRole;
+    try { localStorage.setItem('skm_proj_last', p.id); } catch (e) { }
+    const L = Math.min(p.langkah || 0, 4);
+    const lihat = WS.lihatLangkah === null ? L : WS.lihatLangkah;
+    const T = Core.TAHAP[lihat], CL = WS.ceklist(M)[lihat].filter(c => Session.bisa(c.perm) || c.ok);
+    const sisa = CL.filter(c => !c.ok && !c.opsional && Session.bisa(c.perm));
+    const berikut = sisa[0] || CL.find(c => !c.ok && Session.bisa(c.perm));
+    const peranTeks = { pemilik: 'Koordinator', datamanager: 'Data Manager', enumerator: 'Enumerator', pengamat: 'Pengamat' }[peran];
+    const kerja = Session.bisa('tugas');
+    // tombol "langkah ini beres" untuk langkah yang tidak bisa dideteksi otomatis
+    const majuTeks = { 1: 'Jawaban sudah cukup — lanjut periksa data', 2: 'Data sudah diperiksa — lanjut buat laporan', 3: 'Laporan sudah dibuat — tandai selesai' }[lihat];
+    const bisaMaju = kerja && lihat === L && majuTeks && !(lihat === 1 && p.target && p.respons >= p.target);
     const tiles = TILES.filter(x => Session.bisa(x.perm) && (!x.paket || pk[x.paket]));
-    App.view(`<div class="hero pj-hero" style="--pc:${esc(p.warna)}"><div class="wrap"><div class="hero-top"><a class="ibtn" style="color:#fff" href="#/">${I('back')}</a><div class="grow"><div class="hello">${esc(t.nama)} · ${esc(Core.PROJ_ROLES[M.myRole])}</div><div class="name">${esc(p.nama)}</div></div>
+    const GRUP = [['Siapkan', ['faskes', 'periode', 'std', 'forms']], ['Kumpulkan jawaban', ['isi', 'share', 'kiosk', 'antrean']], ['Periksa & laporkan', ['data', 'dash', 'lap', 'impor', 'embed']], ['Tim & bantuan', ['tugas', 'anggota', 'help']]];
+    const tileHtml = x => `<a class="tile" href="${x.href}"><div class="t-ico ${x.c}">${I(x.ico)}</div><div class="t-lbl">${x.label}</div>${x.badge ? '<span class="badge hidden" data-qbadge></span>' : ''}${x.id === 'tugas' && p.tugas_saya ? `<span class="badge">${p.tugas_saya}</span>` : ''}</a>`;
+    const sederhana = peran === 'enumerator' || peran === 'pengamat';
+    const pct = p.target ? Math.min(100, Math.round(p.respons / p.target * 100)) : 0;
+
+    App.view(`<div class="hero pj-hero" style="--pc:${esc(p.warna)}"><div class="wrap"><div class="hero-top"><a class="ibtn" style="color:#fff" href="#/" aria-label="Kembali">${I('back')}</a><div class="grow"><div class="hello">Kamu sebagai ${esc(peranTeks)}</div><div class="name">${esc(p.nama)}</div></div>
       ${Session.bisa('kelola') ? `<button class="ibtn" style="color:#fff" id="pj-set" title="Pengaturan proyek">${I('gear')}</button>` : ''}</div></div></div>
-      <div class="wrap"><div class="wallet" id="h-wallet">${UI.loader()}</div>
-      <div class="tahap-bar">${Core.TAHAP.map((x, i) => `<div class="tb ${Core.TAHAP.findIndex(y => y.id === p.tahap) >= i ? 'on' : ''}" style="--tc:${x.warna}"><i></i><span>${esc(x.nama.split(' ')[0])}</span></div>`).join('')}</div>
-      <div class="sec-title"><h3>Menu proyek</h3>${p.isi_publik ? '<span class="chip ok">' + I('globe') + ' Publik</span>' : '<span class="chip gray">' + I('lock') + ' Terbatas</span>'}</div>
-      <div class="tiles">${tiles.map(x => `<a class="tile" href="${x.href}"><div class="t-ico ${x.c}">${I(x.ico)}</div><div class="t-lbl">${x.label}</div>${x.badge ? '<span class="badge hidden" data-qbadge></span>' : ''}${x.id === 'tugas' && p.tugas_saya ? `<span class="badge">${p.tugas_saya}</span>` : ''}</a>`).join('')}</div>
-      <div class="sec-title"><h3>Tugas berjalan</h3><a class="small" href="#/tugas">Semua</a></div><div id="pj-tasks"></div>
+      <div class="wrap">
+      ${sederhana ? `<div class="step-now card" style="--tc:${Core.TAHAP[peran === 'enumerator' ? 1 : 2].warna}"><div class="sn-head"><span class="sn-ico">${I(peran === 'enumerator' ? 'clip' : 'pie')}</span><div class="grow"><div class="sn-kecil">Tugas utamamu</div><h2>${peran === 'enumerator' ? 'Isi survei bersama pasien' : 'Lihat hasil survei'}</h2></div></div>
+          <p>${peran === 'enumerator' ? 'Pilih kuesioner, lalu tanyakan setiap pertanyaan kepada pasien. Tetap bisa dipakai tanpa internet.' : 'Lihat nilai kepuasan pasien dan unduh laporannya.'}</p>
+          ${p.target ? `<div class="target-bar"><div class="row small"><b class="grow">${fmt.n(p.respons)} dari ${fmt.n(p.target)} jawaban</b><span>${pct}%</span></div><div class="pbar big"><i style="width:${pct}%"></i></div></div>` : ''}
+          <a class="btn lg block" href="${peran === 'enumerator' ? '#/isi' : '#/dashboard'}">${I(peran === 'enumerator' ? 'plus' : 'pie')} ${peran === 'enumerator' ? 'Mulai isi survei' : 'Buka dashboard'}</a>
+          ${peran === 'pengamat' ? `<a class="btn line block mt" href="#/laporan">${I('doc')} Buka laporan</a>` : `<a class="btn line block mt" href="#/tugas">${I('task')} Lihat tugasku${p.tugas_saya ? ` (${p.tugas_saya})` : ''}</a>`}</div>` : `
+        <div class="stepper">${Core.TAHAP.map((x, i) => `<button class="st ${i < L || L === 4 ? 'done' : i === L ? 'now' : ''} ${i === lihat ? 'sel' : ''}" data-st="${i}" style="--tc:${x.warna}"><span class="st-c">${i < L || L === 4 ? I('check') : i + 1}</span><span class="st-l">${esc(x.nama)}</span></button>`).join('')}</div>
+        <div class="step-now card" style="--tc:${T.warna}">
+          <div class="sn-head"><span class="sn-ico">${I(T.ico)}</span><div class="grow"><div class="sn-kecil">${lihat === L ? (L === 4 ? 'Semua langkah beres' : 'Langkah yang sedang dikerjakan') : lihat < L ? 'Langkah yang sudah lewat' : 'Langkah berikutnya'}</div><h2>Langkah ${lihat + 1}: ${esc(T.panjang)}</h2></div></div>
+          ${lihat === 1 && p.target ? `<div class="target-bar"><div class="row small"><b class="grow">${fmt.n(p.respons)} dari ${fmt.n(p.target)} jawaban</b><span>${pct}%</span></div><div class="pbar big"><i style="width:${pct}%"></i></div></div>` : ''}
+          ${lihat === 4 ? `<p>Hebat! Survei ini sudah selesai. Gunakan hasilnya untuk memperbaiki layanan.</p><a class="btn lg block" href="#/laporan">${I('doc')} Buka laporan</a>` :
+            berikut ? `<p class="sn-next">Berikutnya: <b>${esc(berikut.teks)}</b><br><span class="muted small">${esc(berikut.tip)}</span></p><a class="btn lg block" href="${berikut.href}">${I('rocket')} Kerjakan sekarang</a>` :
+            `<p class="sn-next">${I('check')} Semua pekerjaan di langkah ini sudah beres.</p>`}
+          ${bisaMaju ? `<button class="btn line block mt" id="pj-maju">${I('check')} ${majuTeks}</button>` : ''}
+          <button class="btn ghost block mt" data-steptour="${lihat}">${I('help')} Lihat cara mengerjakan langkah ini</button>
+        </div>
+        ${CL.length ? `<div class="sec-title"><h3>Daftar periksa langkah ${lihat + 1}</h3><span class="small muted">${CL.filter(c => c.ok).length}/${CL.length} beres</span></div>
+        <div class="list ceklist">${CL.map(c => `<a class="li ${c.ok ? 'ok' : ''}" href="${Session.bisa(c.perm) ? c.href : '#/p/' + p.id}"><span class="ck">${c.ok ? I('check') : ''}</span><div class="grow"><div class="li-t">${esc(c.teks)}${c.opsional ? ' <span class="chip gray">boleh dilewati</span>' : ''}</div><div class="li-s">${esc(c.tip)}</div></div>${I('chev', 'chev')}</a>`).join('')}</div>` : ''}`}
+      <div class="sec-title"><h3>Semua menu</h3>${p.isi_publik ? '<span class="chip ok">' + I('globe') + ' Publik</span>' : '<span class="chip gray">' + I('lock') + ' Hanya anggota</span>'}</div>
+      <div class="menu-grup">${GRUP.map(g => { const ts = g[1].map(id => tiles.find(t => t.id === id)).filter(Boolean); return ts.length ? `<div class="mg"><div class="mg-h">${esc(g[0])}</div><div class="tiles">${ts.map(tileHtml).join('')}</div></div>` : ''; }).join('')}</div>
+      <div class="sec-title"><h3>Tugas tim yang berjalan</h3><a class="small" href="#/tugas">Lihat semua</a></div><div id="pj-tasks"></div>
+      ${pk.respons || pk.kedaluwarsa ? `<div class="card small mt">${pk.kedaluwarsa ? '<b style="color:var(--bad)">Masa berlaku paket sudah habis.</b> Survei belum bisa menerima jawaban baru.' : `Paket <b>${esc(pk.nama)}</b>: maksimal ${fmt.n(pk.respons)} jawaban per kuesioner.`} <a href="#/paket/mandiri">Lihat paket</a></div>` : ''}
       <div style="height:14px"></div></div>`);
     const st = $('#pj-set'); if (st) st.onclick = () => WS.editProyek(p);
-    const mine = (M.tasks || []).filter(x => x.status !== 'selesai').sort((a, b) => (a.tenggat || '9') < (b.tenggat || '9') ? -1 : 1).slice(0, 4);
+    $$('[data-st]').forEach(b => b.onclick = () => { WS.lihatLangkah = +b.dataset.st === L ? null : +b.dataset.st; WS.proyek([]); });
+    $$('[data-steptour]').forEach(b => b.onclick = () => Tour.langkah(+b.dataset.steptour));
+    const mj = $('#pj-maju'); if (mj) mj.onclick = async () => {
+      if (!(await UI.confirm('Tandai langkah ' + (lihat + 1) + ' sudah beres dan lanjut ke langkah ' + (lihat + 2) + '?', 'Ya, lanjut'))) return;
+      await API.call('projectSave', { row: { id: p.id, tahap: Core.TAHAP[lihat + 1].id } });
+      WS.lihatLangkah = null; UI.toast('Mantap! Lanjut ke langkah ' + (lihat + 2), 'ok'); WS.proyek([]);
+    };
+    const mine = (M.tasks || []).filter(x => x.status !== 'selesai').sort((a, b) => (a.tenggat || '9') < (b.tenggat || '9') ? -1 : 1).slice(0, 3);
     $('#pj-tasks').innerHTML = mine.length ? `<div class="list">${mine.map(WS.baris).join('')}</div>` : `<div class="card small muted">Tidak ada tugas berjalan.</div>`;
-    $$('#pj-tasks [data-task]').forEach(li => li.onclick = () => WS.editTugas(M.tasks.find(x => x.id === li.dataset.task), () => App.route()));
-    const aktif = M.forms.filter(f => f.status === 'aktif');
-    const q = await Sync.badge();
-    let ikm = '';
-    if (Session.bisa('agregat') && aktif[0]) {
-      try {
-        const agg = await API.call('aggregate', { form_id: aktif[0].id, filter: {} });
-        const um = Core.unsurQuestions(aktif[0]);
-        if (um.length) { const r = Core.ikm(aktif[0], agg.all); ikm = `<div class="w-full">${UI.mutu(r.mutu)}<div class="grow"><b>IKM ${fmt.n(r.konversi, 2)}</b> · ${esc(r.kinerja)}<div class="small muted">${esc(aktif[0].judul)} · ${fmt.n(agg.total)} responden</div></div><a href="#/dashboard?form=${aktif[0].id}" class="btn sm ghost">Detail</a></div>`; }
-        else ikm = `<div class="w-full"><div class="grow"><b>${fmt.n(agg.total)} respons</b><div class="small muted">${esc(aktif[0].judul)}</div></div><a href="#/dashboard?form=${aktif[0].id}" class="btn sm ghost">Dashboard</a></div>`;
-      } catch (e) { }
-    }
-    const lim = pk.respons ? `<div class="w-full small"><span class="chip warn">${esc(pk.nama)}</span><div class="grow">Batas ${fmt.n(pk.respons)} respons per form${pk.kedaluwarsa ? ' · <b style="color:var(--bad)">masa paket berakhir</b>' : ''}</div><a class="btn sm ghost" href="#/paket/mandiri">Upgrade</a></div>` : pk.kedaluwarsa ? `<div class="w-full small" style="color:var(--bad)"><b>Masa berlaku paket berakhir.</b> Survei tidak menerima respons baru.</div>` : '';
-    $('#h-wallet').innerHTML = `<div class="w-item"><div class="w-val">${aktif.length}</div><div class="w-lbl">Survei aktif</div></div>
-      <div class="w-item"><div class="w-val">${M.members.length}</div><div class="w-lbl">Anggota</div></div>
-      <div class="w-item"><div class="w-val">${q}</div><div class="w-lbl">Antrean</div></div>${ikm}${lim}`;
+    $$('#pj-tasks [data-task]').forEach(li => li.onclick = () => WS.editTugas(M.tasks.find(x => x.id === li.dataset.task), () => WS.proyek([])));
+    Sync.badge();
+    // tur rinci langkah otomatis saat pertama kali sampai di langkah ini
+    const lanjutTur = () => { if (!sederhana && L < 4 && !Tour.seen('langkah' + L) && !localStorage.getItem('skm_tour_mati') && location.hash.indexOf('#/p/') === 0) Tour.langkah(L); };
+    Tour.setelah.p = lanjutTur; // tur halaman proyek → langsung disambung tur langkah
+    if (Tour.seen('p')) setTimeout(lanjutTur, 900);
   },
 
   /* =============== TUGAS TIM (Kanban) =============== */

@@ -19,6 +19,17 @@ Frontend (HTML/CSS/JS) di-host di **GitHub Pages**; data disimpan di **Google Sp
 | **Kop laporan per proyek** | Nama instansi & penandatangan laporan dapat diatur per proyek |
 | **Super Admin** | Menyetujui akun Koordinator + menetapkan paket/kuota/masa berlaku, mengelola pesanan paket, melihat semua proyek |
 
+## Yang baru di versi 2.1 — mudah dipakai siapa saja
+
+| Fitur | Keterangan |
+|---|---|
+| **Tur & tips di semua halaman** | Saat halaman pertama kali dibuka, muncul tur bersorot langkah demi langkah dengan bahasa sederhana. Tombol **?** di kiri bawah memutarnya kembali. Profil → *Putar ulang semua tips* / matikan tips otomatis |
+| **Beranda ramah** | “Halo, …! Mau mengerjakan apa hari ini?” dengan tombol besar *Lanjutkan proyek*, *Tugasku*, *Buat proyek baru*. Kartu proyek menampilkan “Langkah 2 dari 5 · Kumpulkan jawaban pasien” beserta jumlah jawaban dibanding target |
+| **Panduan 5 langkah per proyek** | Siapkan → Kumpulkan → Periksa → Laporkan → Selesai. Kotak *Langkah yang sedang dikerjakan* selalu menunjukkan satu pekerjaan berikutnya + tombol **Kerjakan sekarang**. Daftar periksa tercentang otomatis dari data (tempat layanan, unit, kuesioner aktif, target sampel Krejcie & Morgan). Langkah berpindah otomatis, atau ditandai manual untuk Periksa/Laporkan |
+| **Tur rinci tiap langkah** | Tombol *Lihat cara mengerjakan langkah ini* menyorot menu yang dipakai pada langkah tersebut; tur otomatis muncul saat pertama kali tiba di langkah baru |
+| **Tampilan sesuai peran** | Enumerator langsung melihat “Isi survei bersama pasien”; Pengamat melihat “Lihat hasil survei” |
+| **Menu berbahasa sederhana** | Menu dikelompokkan per langkah: Tempat & Unit, Kuesioner, Template SKM, Sebar QR & Link, Isi Survei, Data Jawaban, Hasil Survei, Laporan |
+
 ## Fitur inti (tetap)
 
 Instrumen standar 9 unsur, form builder 23 tipe pertanyaan, mode enumerator **offline**, responden (tautan/QR/WhatsApp), kiosk, dashboard IKM dengan n dan %, dashboard publik + embed, laporan Bab I–V ringkas/**lengkap** (narasi analitis + literatur) dalam PDF/Word/Excel, impor data dari platform lain, spreadsheet respons per periode, perlindungan data pribadi (UU PDP).
@@ -36,7 +47,8 @@ js/core.js            IKM, skip logic, validasi, paket (dipakai juga di Apps Scr
 js/server.js          SELURUH aksi backend: akun, proyek, anggota, tugas, respons (→ Server.gs)
 js/mock.js            penyimpanan localStorage untuk MODE DEMO (memakai server.js yang sama)
 js/api.js             koneksi API, sesi, proyek aktif, antrean offline
-js/workspace.js       beranda paket, workspace proyek, Kanban, tugas, anggota, undangan
+js/workspace.js       beranda paket, workspace proyek, panduan 5 langkah, tugas, anggota, undangan
+js/tour.js            tur & tips setiap halaman (isi tips mudah disunting)
 js/paket-info.js      isi halaman paket (use case, FAQ) — mudah disunting
 js/renderer.js        tampilan pengisian survei (mengikuti alur skip logic)
 js/builder.js         form builder + editor logika

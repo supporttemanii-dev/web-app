@@ -2,20 +2,20 @@
 /* Menu di dalam proyek — perm mengacu ke Core.PROJ_PERM; paket = fitur yang harus ada di paket proyek */
 const TILES = [
   { id: 'isi', label: 'Isi Survei', ico: 'clip', c: 'c1', href: '#/isi', perm: 'isi' },
-  { id: 'antrean', label: 'Antrean Offline', ico: 'sync', c: 'c8', href: '#/antrean', perm: 'isi', badge: true },
+  { id: 'antrean', label: 'Kirim Tertunda', ico: 'sync', c: 'c8', href: '#/antrean', perm: 'isi', badge: true },
   { id: 'kiosk', label: 'Mode Kiosk', ico: 'tablet', c: 'c5', href: '#/kiosk-setup', perm: 'isi' },
   { id: 'tugas', label: 'Tugas Tim', ico: 'kanban', c: 'c3', href: '#/tugas', perm: 'lihat' },
-  { id: 'dash', label: 'Dashboard', ico: 'pie', c: 'c2', href: '#/dashboard', perm: 'agregat' },
-  { id: 'lap', label: 'Laporan SKM', ico: 'doc', c: 'c3', href: '#/laporan', perm: 'agregat' },
-  { id: 'data', label: 'Data Respons', ico: 'table', c: 'c6', href: '#/data', perm: 'data' },
+  { id: 'dash', label: 'Hasil Survei', ico: 'pie', c: 'c2', href: '#/dashboard', perm: 'agregat' },
+  { id: 'lap', label: 'Laporan', ico: 'doc', c: 'c3', href: '#/laporan', perm: 'agregat' },
+  { id: 'data', label: 'Data Jawaban', ico: 'table', c: 'c6', href: '#/data', perm: 'data' },
   { id: 'impor', label: 'Impor Data', ico: 'upl', c: 'c7', href: '#/impor', perm: 'edit_data', paket: 'impor' },
-  { id: 'forms', label: 'Form Builder', ico: 'build', c: 'c4', href: '#/forms', perm: 'kelola' },
-  { id: 'std', label: 'Instrumen Standar', ico: 'star', c: 'c7', href: '#/forms/new?tpl=standar', perm: 'kelola' },
+  { id: 'forms', label: 'Kuesioner', ico: 'build', c: 'c4', href: '#/forms', perm: 'kelola' },
+  { id: 'std', label: 'Template SKM', ico: 'star', c: 'c7', href: '#/forms/new?tpl=standar', perm: 'kelola' },
   { id: 'anggota', label: 'Anggota', ico: 'team', c: 'c5', href: '#/anggota', perm: 'lihat' },
-  { id: 'share', label: 'QR & Tautan', ico: 'qr', c: 'c9', href: '#/bagikan', perm: 'kelola' },
-  { id: 'embed', label: 'Embed Dashboard', ico: 'code', c: 'c2', href: '#/embed', perm: 'kelola', paket: 'dashboard_publik' },
-  { id: 'periode', label: 'Periode Survei', ico: 'cal', c: 'c10', href: '#/periode', perm: 'kelola' },
-  { id: 'faskes', label: 'Faskes & Unit', ico: 'hosp', c: 'c6', href: '#/faskes', perm: 'kelola' },
+  { id: 'share', label: 'Sebar QR & Link', ico: 'qr', c: 'c9', href: '#/bagikan', perm: 'kelola' },
+  { id: 'embed', label: 'Pasang di Website', ico: 'code', c: 'c2', href: '#/embed', perm: 'kelola', paket: 'dashboard_publik' },
+  { id: 'periode', label: 'Periode', ico: 'cal', c: 'c10', href: '#/periode', perm: 'kelola' },
+  { id: 'faskes', label: 'Tempat & Unit', ico: 'hosp', c: 'c6', href: '#/faskes', perm: 'kelola' },
   { id: 'help', label: 'Bantuan', ico: 'help', c: 'c8', href: '#/bantuan', perm: 'lihat' }
 ];
 const SA_ROUTES = { pengguna: 1, pesanan: 1, pengaturan: 1 };
@@ -46,13 +46,13 @@ const App = {
   },
 
   async route() {
-    Dash.destroy();
+    Dash.destroy(); Tour.stop(false);
     $$('.overlay').forEach(o => o.remove()); // tutup sheet/modal saat pindah halaman
     document.body.classList.remove('kiosk', 'respond');
     const { parts, q } = this.parse();
     const r = parts[0] || '';
     const pub = { f: 1, kiosk: 1, pd: 1, login: 1, daftar: 1, paket: 1, undangan: 1 };
-    if (!Session.user && !pub[r]) { return WS.landing(); }
+    if (!Session.user && !pub[r]) { await WS.landing(); Tour.pasang(); return; }
     if (Session.user && Session.user.harus_ganti && r !== 'ganti-password') { location.hash = '#/ganti-password'; return; }
     const map = {
       '': Views.home, login: Views.login, daftar: Views.daftar, 'ganti-password': Views.gantiPassword, isi: Views.isi, f: Views.respond, kiosk: Views.kiosk, 'kiosk-setup': Views.kioskSetup,
@@ -73,6 +73,7 @@ const App = {
         if (!Session.bisa(tile.perm) || (tile.paket && !pk[tile.paket])) { UI.toast(tile.paket && !pk[tile.paket] ? 'Fitur ini tidak tersedia pada paket ' + pk.nama : 'Menu ini tidak tersedia untuk peran Anda di proyek ini', 'bad'); location.hash = '#/p/' + Session.proj; return; }
       }
       await fn.call(Views, parts, q);
+      Tour.pasang();
     }
     catch (e) {
       if (e.noProject) { UI.toast(e.message); location.hash = '#/'; return; }
@@ -89,8 +90,8 @@ const App = {
     const it = (href, ico, lbl, key) => `<a href="${href}" class="${r === key ? 'on' : ''}">${I(ico)}<span>${lbl}</span></a>`;
     const pj = Session.proj;
     const isi = pj && Master.loaded && Session.bisa('isi');
-    return `<nav class="bnav">${it('#/', 'folder', 'Proyek', '')}${pj ? it('#/p/' + pj, 'home', 'Beranda', 'p') : it('#/bantuan', 'help', 'Bantuan', 'bantuan')}
-      ${isi ? `<a href="#/isi" class="fab"><span class="fab-in">${I('plus')}</span><span>Survei</span></a>` : pj && Master.loaded && Session.bisa('lihat') ? `<a href="#/tugas" class="fab"><span class="fab-in">${I('kanban')}</span><span>Tugas</span></a>` : `<a href="#/" class="fab"><span class="fab-in">${I('folder')}</span><span>Proyek</span></a>`}
+    return `<nav class="bnav">${it('#/', 'home', 'Beranda', '')}${pj ? it('#/p/' + pj, 'folder', 'Proyek ini', 'p') : it('#/bantuan', 'help', 'Bantuan', 'bantuan')}
+      ${isi ? `<a href="#/isi" class="fab"><span class="fab-in">${I('plus')}</span><span>Isi Survei</span></a>` : pj && Master.loaded && Session.bisa('lihat') ? `<a href="#/tugas" class="fab"><span class="fab-in">${I('kanban')}</span><span>Tugas</span></a>` : ''}
       <a href="#/antrean" class="${r === 'antrean' ? 'on' : ''}">${I('sync')}<span>Sinkron</span><span class="badge hidden" data-qbadge></span></a>
       ${it('#/profil', 'user', 'Profil', 'profil')}</nav>`;
   }
@@ -278,7 +279,7 @@ const Views = {
   async antrean() {
     const items = await Sync.pending();
     const M = Master.loaded ? Master.data : await Master.load().catch(() => Master.data);
-    App.view(UI.topbar('Antrean Offline') + `<div class="wrap narrow mt">
+    App.view(UI.topbar('Kirim Tertunda') + `<div class="wrap narrow mt">
       <div class="card"><div class="row"><div class="grow"><div class="k-lbl small muted">Belum terkirim</div><div style="font-size:28px;font-weight:800">${items.length}</div></div>
         <button class="btn" id="a-push" ${items.length ? '' : 'disabled'}>${I('sync')} Kirim sekarang</button></div>
         <div class="help">Status: ${DEMO ? 'mode demo' : navigator.onLine ? '🟢 online' : '🔴 offline'} · Data tersimpan aman di perangkat sampai berhasil dikirim.</div></div>
@@ -301,10 +302,14 @@ const Views = {
         ${Session.proj ? `<div class="li" id="p-sync"><div class="li-ico c8">${I('sync')}</div><div class="grow"><div class="li-t">Perbarui data proyek</div><div class="li-s">Form, fasilitas & unit untuk mode offline</div></div></div>` : ''}
         <a class="li" href="#/paket/${(u.kuota || {}).paket === 'uji_coba' || !u.kuota ? 'mandiri' : u.kuota.paket}"><div class="li-ico c7">${I('gift')}</div><div class="grow"><div class="li-t">Paket layanan</div><div class="li-s">Lihat & bandingkan paket</div></div></a>
         <a class="li" href="#/antrean"><div class="li-ico c3">${I('clip')}</div><div class="grow li-t">Antrean offline</div><span class="badge hidden" data-qbadge></span></a>
+        <div class="li" id="p-tour"><div class="li-ico c3">${I('help')}</div><div class="grow"><div class="li-t">Putar ulang semua tips</div><div class="li-s">Tur akan muncul lagi di setiap halaman</div></div></div>
+        <label class="li switch" style="margin:0"><span class="li-ico c9">${I('eye')}</span><span class="grow li-t">Tampilkan tips otomatis</span><input type="checkbox" id="p-tauto" ${localStorage.getItem('skm_tour_mati') ? '' : 'checked'}></label>
         <a class="li" href="#/ganti-password"><div class="li-ico c5">${I('lock')}</div><div class="grow li-t">Ganti password</div></a>
         <a class="li" href="#/bantuan"><div class="li-ico c2">${I('help')}</div><div class="grow li-t">Bantuan</div></a>
         <div class="li" id="p-out"><div class="li-ico c10">${I('out')}</div><div class="grow li-t" style="color:var(--bad)">Keluar</div></div>
       </div><p class="center small muted mt">Versi ${esc(window.CONFIG.APP_VERSION)}${DEMO ? ' · demo' : ''}</p></div>`);
+    $('#p-tour').onclick = () => { Tour.reset(); localStorage.removeItem('skm_tour_mati'); UI.toast('Tips akan muncul lagi di setiap halaman', 'ok'); location.hash = '#/'; };
+    $('#p-tauto').onchange = e => { if (e.target.checked) localStorage.removeItem('skm_tour_mati'); else localStorage.setItem('skm_tour_mati', '1'); };
     const ps = $('#p-sync'); if (ps) ps.onclick = async () => { await Master.load(true); UI.toast('Data proyek diperbarui', 'ok'); };
     $('#p-out').onclick = async () => {
       const n = await Store.count('queue');
@@ -336,6 +341,7 @@ const Views = {
   bantuan() {
     const step = (n, t, d) => `<div class="li" style="cursor:default;align-items:flex-start"><div class="li-ico c1" style="font-weight:800">${n}</div><div class="grow"><div class="li-t">${t}</div><div class="li-s">${d}</div></div></div>`;
     App.view(UI.topbar('Bantuan') + `<div class="wrap narrow mt">
+      <div class="card" style="background:var(--pri-soft);box-shadow:none"><div class="row"><div class="grow small"><b>Bingung?</b> Ketuk tombol <b>?</b> di kiri bawah pada halaman mana pun untuk melihat tips halaman tersebut.</div><button class="btn sm" id="bt-tour">${I('help')} Putar tur</button></div></div>
       <div class="sec-title"><h3>Alur kerja</h3></div><div class="list">
         ${step(1, 'Buat proyek', 'Project Koordinator menekan "Proyek baru" di Workspace. Kuota proyek, jumlah fasilitas, respons dan fitur mengikuti paket akun.')}
         ${step(2, 'Atur tim & visibilitas', 'Menu Anggota: tambah akun via email atau kirim tautan undangan (WhatsApp). Peran: Koordinator, Data Manager, Enumerator, Pengamat. Atur pengisian publik & dashboard publik di Pengaturan proyek.')}
@@ -361,6 +367,7 @@ const Views = {
       <div class="sec-title"><h3>Peran pengguna</h3></div><div class="card small">
         <p style="margin:0"><b>Super Admin</b> — menyetujui akun Koordinator & menetapkan paket/kuota, pesanan paket, pengaturan aplikasi, melihat semua proyek.<br><b>Project Koordinator</b> — membuat & mengelola proyek sendiri beserta timnya.<br><b>Anggota Tim</b> — bergabung ke proyek lewat undangan; perannya diatur per proyek: <i>Data Manager</i> (validasi, impor, laporan, tugas), <i>Enumerator</i> (isi survei offline, tugasnya sendiri), <i>Pengamat</i> (dashboard & laporan saja).<br><b>Responden</b> — mengisi via tautan/QR/kiosk tanpa login (bila pengisian publik aktif).</p></div>
     </div>`);
+    $('#bt-tour').onclick = () => { Tour.reset(); localStorage.removeItem('skm_tour_mati'); location.hash = Session.proj ? '#/p/' + Session.proj : '#/'; };
   }
 };
 

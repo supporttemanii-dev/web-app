@@ -34,11 +34,11 @@ var Core = (function () {
   function bisa(peran, aksi) { return !!peran && (PROJ_PERM[aksi] || []).indexOf(peran) >= 0; }
 
   var TAHAP = [
-    { id: 'persiapan', nama: 'Persiapan', warna: '#64748b' },
-    { id: 'pengumpulan', nama: 'Pengumpulan Data', warna: '#0572b5' },
-    { id: 'analisis', nama: 'Analisis', warna: '#7c3aed' },
-    { id: 'pelaporan', nama: 'Pelaporan', warna: '#f59e0b' },
-    { id: 'selesai', nama: 'Selesai', warna: '#16a34a' }
+    { id: 'persiapan', nama: 'Siapkan', panjang: 'Siapkan tempat & kuesioner', warna: '#0ea5e9', ico: 'build' },
+    { id: 'pengumpulan', nama: 'Kumpulkan', panjang: 'Kumpulkan jawaban pasien', warna: '#0572b5', ico: 'clip' },
+    { id: 'analisis', nama: 'Periksa', panjang: 'Periksa data & lihat hasil', warna: '#7c3aed', ico: 'table' },
+    { id: 'pelaporan', nama: 'Laporkan', panjang: 'Buat laporan', warna: '#f59e0b', ico: 'doc' },
+    { id: 'selesai', nama: 'Selesai', panjang: 'Survei selesai', warna: '#16a34a', ico: 'check' }
   ];
   var STATUS_TUGAS = [{ id: 'belum', nama: 'Belum dikerjakan' }, { id: 'proses', nama: 'Sedang dikerjakan' }, { id: 'selesai', nama: 'Selesai' }];
 

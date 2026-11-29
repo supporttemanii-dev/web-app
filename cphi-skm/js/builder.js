@@ -33,7 +33,7 @@ const Builder = (() => {
     const lgOpen = {};
     function render() {
       lastCheck = Core.periksaLogika(form);
-      el.innerHTML = UI.topbar(form.id ? 'Edit Form' : 'Form Baru', { right: `<button class="btn sm" style="background:#fff;color:var(--pri)" id="b-save">${I('check')} Simpan</button>` }) +
+      el.innerHTML = UI.topbar(form.id ? 'Ubah Kuesioner' : 'Kuesioner Baru', { right: `<button class="btn sm" style="background:#fff;color:var(--pri)" id="b-save">${I('check')} Simpan</button>` }) +
         `<div class="wrap narrow mt"><div class="seg" id="b-tabs">
           <button data-t="q" class="${tab === 'q' ? 'on' : ''}">Pertanyaan (${form.pertanyaan.filter(q => !Core.NON_INPUT[q.tipe]).length})</button>
           <button data-t="s" class="${tab === 's' ? 'on' : ''}">Pengaturan</button>

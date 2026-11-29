@@ -53,7 +53,7 @@ const Admin = (() => {
       return;
     }
     const list = M().forms;
-    App.view(UI.topbar('Form Builder', { right: `<button class="ibtn" id="fm-new">${I('plus')}</button>` }) + `<div class="wrap narrow mt">
+    App.view(UI.topbar('Kuesioner', { right: `<button class="ibtn" id="fm-new">${I('plus')}</button>` }) + `<div class="wrap narrow mt">
       <div class="row" style="gap:8px"><a class="btn ghost grow" href="#/forms/new?tpl=standar">${I('star')} Instrumen Standar</a><a class="btn grow" href="#/forms/new">${I('plus')} Instrumen Baru</a></div>
       <div class="list mt">${list.length ? list.map(f => `<div class="li" data-id="${f.id}"><div class="li-ico ${f.tipe === 'standar' ? 'c7' : 'c4'}">${I(f.tipe === 'standar' ? 'star' : 'build')}</div>
         <div class="grow"><div class="li-t">${esc(f.judul)}</div><div class="li-s">${f.pertanyaan.filter(x => !Core.NON_INPUT[x.tipe]).length} pertanyaan · ${esc((Master.period(f.periode_id) || {}).nama || 'tanpa periode')} · ${f.faskes_ids && f.faskes_ids.length ? f.faskes_ids.length + ' fasilitas' : 'semua fasilitas'}</div></div>
@@ -83,7 +83,7 @@ const Admin = (() => {
     const st = initState(q);
     let rows = [], search = '';
     const draw = async () => {
-      App.view(UI.topbar('Data Respons', { right: `<a class="ibtn" href="#/impor?form=${st.form_id}" title="Impor data">${I('upl')}</a><button class="ibtn" id="d-exp" title="Ekspor">${I('dl')}</button>` }) + `<div class="wrap mt">${filterBar(st, { status: true })}
+      App.view(UI.topbar('Data Jawaban', { right: `<a class="ibtn" href="#/impor?form=${st.form_id}" title="Impor data">${I('upl')}</a><button class="ibtn" id="d-exp" title="Ekspor">${I('dl')}</button>` }) + `<div class="wrap mt">${filterBar(st, { status: true })}
         <div class="row mt"><input class="inp grow" id="d-q" placeholder="Cari jawaban, petugas, ID…" value="${esc(search)}"></div><div id="d-body" class="mt">${UI.loader()}</div></div>`);
       bindFilter($('#app'), st, draw);
       $('#d-exp').onclick = () => exportData(st, rows);
@@ -168,7 +168,7 @@ const Admin = (() => {
     if (p && !q.all) { st.dari = p.mulai; st.sampai = p.selesai; }
     const draw = async () => {
       const form = Master.form(st.form_id);
-      App.view(UI.topbar('Dashboard', { noBack: true, right: form && form.dashboard_publik ? `<a class="ibtn" href="#/pd/${form.id}" title="Versi publik">${I('globe')}</a>` : '' }) + `<div class="wrap mt">${filterBar(st)}<div id="db" class="mt">${UI.loader('Menghitung IKM…')}</div></div>`);
+      App.view(UI.topbar('Hasil Survei', { noBack: true, right: form && form.dashboard_publik ? `<a class="ibtn" href="#/pd/${form.id}" title="Versi publik">${I('globe')}</a>` : '' }) + `<div class="wrap mt">${filterBar(st)}<div id="db" class="mt">${UI.loader('Menghitung IKM…')}</div></div>`);
       bindFilter($('#app'), st, draw);
       if (!form) { $('#db').innerHTML = UI.empty('Belum ada form.'); return; }
       try {
@@ -199,7 +199,7 @@ const Admin = (() => {
     let built = null, aggCache = null;
     const draw = () => {
       const form = Master.form(st.form_id);
-      App.view(UI.topbar('Laporan SKM') + `<div class="wrap mt"><div class="grid2"><div>
+      App.view(UI.topbar('Laporan') + `<div class="wrap mt"><div class="grid2"><div>
         <div class="card"><h3>1. Data survei</h3>
           <div class="field"><label>Survei</label><select class="inp" id="lp-form">${UI.opts(M().forms, st.form_id, 'id', 'judul')}</select></div>
           <div class="field"><label>Cakupan</label><select class="inp" id="lp-fk">${UI.opts(Master.myFaskes(), st.faskes_id, 'id', 'nama', Session.peran() === 'pemilik' ? 'Semua fasilitas' : 'Semua fasilitas saya')}</select></div>
@@ -312,7 +312,7 @@ const Admin = (() => {
   async function periode() {
     await Master.load(true);
     const list = M().periods.slice().sort((a, b) => a.mulai < b.mulai ? 1 : -1);
-    App.view(UI.topbar('Periode Survei', { right: `<button class="ibtn" id="p-add">${I('plus')}</button>` }) + `<div class="wrap narrow mt">
+    App.view(UI.topbar('Periode', { right: `<button class="ibtn" id="p-add">${I('plus')}</button>` }) + `<div class="wrap narrow mt">
       <div class="card small" style="background:var(--pri-soft);box-shadow:none">Setiap periode memiliki spreadsheet respons sendiri di Google Drive agar data tidak menumpuk (mis. per semester/tahun).</div>
       <div class="list mt">${list.length ? list.map(p => `<div class="li" data-id="${p.id}"><div class="li-ico c10">${I('cal')}</div><div class="grow"><div class="li-t">${esc(p.nama)}</div><div class="li-s">${fmt.date(p.mulai)} – ${fmt.date(p.selesai)}</div></div>${truthy(p.aktif) ? '<span class="chip ok">aktif</span>' : ''}</div>`).join('') : UI.empty('Belum ada periode.', 'cal')}</div></div>`);
     const edit = (p = {}) => {
@@ -336,7 +336,7 @@ const Admin = (() => {
   async function faskes() {
     await Master.load(true);
     const list = M().faskes;
-    App.view(UI.topbar('Faskes & Unit', { right: `<button class="ibtn" id="f-add">${I('plus')}</button>` }) + `<div class="wrap narrow mt">
+    App.view(UI.topbar('Tempat & Unit Layanan', { right: `<button class="ibtn" id="f-add">${I('plus')}</button>` }) + `<div class="wrap narrow mt">
       <div class="list">${list.length ? list.map(f => `<div class="li" data-id="${f.id}"><div class="li-ico ${f.jenis === 'Rumah Sakit' ? 'c2' : 'c6'}">${I('hosp')}</div><div class="grow"><div class="li-t">${esc(f.nama)}</div><div class="li-s">${esc(f.jenis)} · ${esc(f.kode || '')} · ${M().units.filter(u => u.faskes_id === f.id).length} unit</div></div>${I('chev', 'chev')}</div>`).join('') : UI.empty('Belum ada fasilitas.', 'hosp')}</div></div>`);
     $('#f-add').onclick = () => editF({ jenis: 'Puskesmas', aktif: true });
     $$('[data-id]').forEach(li => li.onclick = () => editF(M().faskes.find(f => f.id === li.dataset.id)));
@@ -490,7 +490,7 @@ const Admin = (() => {
     const st = { form_id: q.form && forms.some(f => f.id === q.form) ? q.form : (forms[0] || {}).id, fk: '', u: '' };
     const draw = async () => {
       const form = Master.form(st.form_id);
-      App.view(UI.topbar('QR & Tautan') + `<div class="wrap narrow mt">${!forms.length ? `<div class="card">${UI.empty('Belum ada form yang mengizinkan pengisian responden/kiosk.')}</div>` : `
+      App.view(UI.topbar('Sebar QR & Link') + `<div class="wrap narrow mt">${!forms.length ? `<div class="card">${UI.empty('Belum ada form yang mengizinkan pengisian responden/kiosk.')}</div>` : `
         <div class="card"><div class="field"><label>Survei</label><select class="inp" id="s-f">${UI.opts(forms, st.form_id, 'id', 'judul')}</select></div>
         <div class="field"><label>Kunci fasilitas (opsional)</label><select class="inp" id="s-fk">${UI.opts(Master.faskesForForm(form), st.fk, 'id', 'nama', '— Responden memilih —')}</select></div>
         <div class="field"><label>Kunci unit (opsional)</label><select class="inp" id="s-u" ${st.fk ? '' : 'disabled'}>${UI.opts(st.fk ? Master.unitsForForm(form, st.fk) : [], st.u, 'id', 'nama', '— Responden memilih —')}</select></div>
@@ -533,10 +533,10 @@ const Admin = (() => {
     const st = { form_id: q.form || (M().forms.find(f => f.dashboard_publik) || M().forms[0] || {}).id, fk: '', h: 900 };
     const draw = () => {
       const form = Master.form(st.form_id);
-      if (!form) { App.view(UI.topbar('Embed Dashboard') + `<div class="wrap mt"><div class="card">${UI.empty('Belum ada form.')}</div></div>`); return; }
+      if (!form) { App.view(UI.topbar('Pasang di Website') + `<div class="wrap mt"><div class="card">${UI.empty('Belum ada form.')}</div></div>`); return; }
       const url = App.base + 'embed.html?form=' + form.id + (st.fk ? '&fk=' + st.fk : '');
       const code = `<iframe src="${url}" width="100%" height="${st.h}" style="border:0;border-radius:12px;max-width:1100px" loading="lazy" title="Hasil Survei Kepuasan Masyarakat"></iframe>`;
-      App.view(UI.topbar('Embed Dashboard') + `<div class="wrap narrow mt"><div class="card">
+      App.view(UI.topbar('Pasang di Website') + `<div class="wrap narrow mt"><div class="card">
         <div class="field"><label>Survei</label><select class="inp" id="e-f">${UI.opts(M().forms, st.form_id, 'id', 'judul')}</select></div>
         <label class="switch"><span><b>Dashboard publik</b><br><span class="small muted">Hanya data agregat yang ditampilkan; data pribadi & saran tertulis tidak ikut.</span></span><input type="checkbox" id="e-pub" ${form.dashboard_publik ? 'checked' : ''} ${Session.bisa('kelola') && (Master.data.paket || {}).dashboard_publik !== false && Master.data.project && Master.data.project.dashboard_publik ? '' : 'disabled'}></label>
         <div class="row"><div class="field grow"><label>Tampilkan fasilitas</label><select class="inp" id="e-fk">${UI.opts(Master.faskesForForm(form), st.fk, 'id', 'nama', 'Semua (bisa dipilih pengunjung)')}</select></div><div class="field" style="width:110px"><label>Tinggi (px)</label><input type="number" class="inp" id="e-h" value="${st.h}"></div></div></div>
