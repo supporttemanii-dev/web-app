@@ -2,22 +2,28 @@
 const Renderer = (() => {
   const EMO = ['😞', '😐', '🙂', '😄'];
 
-  function pages(form) {
-    const out = []; let cur = { judul: '', qs: [] };
-    (form.pertanyaan || []).forEach(q => {
-      if (q.tipe === 'halaman') { if (cur.qs.length || cur.judul) out.push(cur); cur = { judul: q.label, qs: [] }; }
-      else cur.qs.push(q);
-    });
-    if (cur.qs.length) out.push(cur);
-    return out.filter(p => p.qs.length);
+  function pages(form) { return Core.halaman(form); }
+  /* pertanyaan yang isinya bergantung pada jawaban lain → digambar ulang saat jawaban berubah */
+  function dinamis(q) {
+    if (q.tipe === 'hitung') return true;
+    if (/\{[A-Za-z0-9_]+\}/.test((q.label || '') + (q.hint || '') + (q.opsi || []).map(o => o.l).join(''))) return true;
+    return (q.opsi || []).some(o => o.tampil);
   }
 
-  function qHtml(q, data) {
+  /* c = { form, ctx, lk } untuk piping & filter opsi */
+  function qHtml(q, data, c) {
+    c = c || {};
+    const P = t => c.form ? Core.pipe(t, c.form, data, c.ctx, c.lk) : t;
     const v = data[q.id];
     const req = q.wajib ? ' <span class="req">*</span>' : '';
-    if (q.tipe === 'catatan') return `<div class="q note" data-qid="${q.id}">${esc(q.label)}${q.hint ? `<div class="q-hint">${esc(q.hint)}</div>` : ''}</div>`;
+    if (q.tipe === 'catatan') return `<div class="q note" data-qid="${q.id}">${esc(P(q.label))}${q.hint ? `<div class="q-hint">${esc(P(q.hint))}</div>` : ''}</div>`;
+    if (q.tipe === 'hitung') {
+      const show = q.tampil_nilai !== false && q.tampil_nilai !== 'false';
+      const val = v === undefined || v === null || v === '' ? '—' : (typeof v === 'number' ? fmt.n(v, q.desimal === undefined || q.desimal === '' ? 2 : +q.desimal) : (/^\d{4}-\d{2}-\d{2}$/.test(v) ? fmt.date(v) : v));
+      return `<div class="q calc ${show ? '' : 'hidden-calc'}" data-qid="${q.id}"><div class="q-lbl">${I('fx')} ${esc(P(q.label))}</div><div class="calc-v">${esc(val)}</div>${q.hint ? `<div class="q-hint">${esc(P(q.hint))}</div>` : ''}</div>`;
+    }
     let body = '';
-    const opsi = q.opsi || [];
+    const opsi = (c.form ? Core.opsiTampil(q, data, c.ctx) : (q.opsi || [])).map(o => Object.assign({}, o, { l: P(o.l) }));
     switch (q.tipe) {
       case 'paragraf': body = `<textarea class="inp" data-in="${q.id}" placeholder="${esc(q.placeholder || 'Tulis jawaban…')}">${esc(v || '')}</textarea>`; break;
       case 'teks': case 'email': case 'telepon': case 'angka': case 'desimal': case 'tanggal': case 'waktu': case 'tanggalwaktu': {
@@ -28,7 +34,7 @@ const Renderer = (() => {
         break;
       }
       case 'pilihan': case 'ya_tidak': {
-        const list = q.tipe === 'ya_tidak' ? [{ v: '1', l: 'Ya' }, { v: '0', l: 'Tidak' }] : opsi.concat(q.lainnya ? [{ v: 'lainnya', l: 'Lainnya…' }] : []);
+        const list = q.tipe === 'ya_tidak' ? opsi : opsi.concat(q.lainnya ? [{ v: 'lainnya', l: 'Lainnya…' }] : []);
         body = list.map(o => `<label class="opt ${String(v) === String(o.v) ? 'on' : ''}" data-one="${q.id}" data-v="${esc(o.v)}"><span class="dot"></span><span>${esc(o.l)}</span></label>`).join('');
         if (q.lainnya) body += `<input class="inp mt ${v === 'lainnya' ? '' : 'hidden'}" data-in="${q.id}_lain" data-lain="${q.id}" value="${esc(data[q.id + '_lain'] || '')}" placeholder="Sebutkan…">`;
         break;
@@ -62,7 +68,7 @@ const Renderer = (() => {
       case 'tandatangan': body = `<canvas class="sigpad" data-sig="${q.id}"></canvas><div class="row mt"><button type="button" class="btn line sm" data-sigclr="${q.id}">Hapus tanda tangan</button><span class="help">Tanda tangani di kotak</span></div>`; break;
       default: body = `<input class="inp" data-in="${q.id}" value="${esc(v || '')}">`;
     }
-    return `<div class="q" data-qid="${q.id}"><div class="q-lbl">${esc(q.label)}${req}</div>${q.hint ? `<div class="q-hint">${esc(q.hint)}</div>` : ''}<div class="q-body">${body}</div><div class="err hidden" data-err="${q.id}"></div></div>`;
+    return `<div class="q" data-qid="${q.id}"><div class="q-lbl">${esc(P(q.label))}${req}</div>${q.hint ? `<div class="q-hint">${esc(P(q.hint))}</div>` : ''}<div class="q-body">${body}</div><div class="err hidden" data-err="${q.id}"></div></div>`;
   }
 
   async function resizeImage(file, max = 1280) {
@@ -81,13 +87,23 @@ const Renderer = (() => {
   function mount(el, opts) {
     const form = opts.form;
     const pg = pages(form);
-    const st = { step: -1, data: {}, faskes_id: opts.faskes_id || '', unit_id: opts.unit_id || '', setuju: false };
+    const st = { step: -1, hist: [], data: {}, faskes_id: opts.faskes_id || '', unit_id: opts.unit_id || '', setuju: false, mulai: null };
     if (opts.faskes.length === 1 && !st.faskes_id) st.faskes_id = opts.faskes[0].id;
+    const MODE = { enumerator: 'Enumerator', responden: 'Responden mandiri', kiosk: 'Kiosk' };
+    let ctx = {}, lk = {};
+    const C = () => ({ form, ctx, lk });
+    function setCtx() {
+      ctx = Core.buatKonteks({ faskes_id: st.faskes_id, unit_id: st.unit_id, mode: opts.mode, ts: st.mulai || undefined });
+      lk = { _faskes: (opts.faskes.find(f => f.id === st.faskes_id) || {}).nama || '', _unit: (opts.units.find(u => u.id === st.unit_id) || {}).nama || '', _mode: MODE[opts.mode] || opts.mode };
+    }
 
     function unitsOf(fid) { return opts.units.filter(u => u.faskes_id === fid); }
+    function alurNow() { Core.hitungSemua(form, st.data, ctx); return Core.alur(form, Core.bersihkan(form, st.data, ctx), ctx); }
+    function nextOf(a, i) { const n = a.path.filter(x => x > i); return a.ended || !n.length || a.selesaiDi === i ? -1 : n[0]; }
 
     function head(sub) {
-      const pct = st.step < 0 ? 0 : Math.round((st.step + 1) / (pg.length + 1) * 100);
+      let pct = 0;
+      if (st.step >= 0) { const a = alurNow(); const pos = st.hist.length + 1; const sisa = a.path.filter(x => x > st.step).length; pct = Math.round(pos / (pos + (a.ended ? 0 : sisa) + 1) * 100); }
       return `<div class="survey-head"><div class="wrap narrow"><div class="row" style="align-items:flex-start">${opts.kiosk || opts.mode !== 'enumerator' ? UI.logo(opts.settings) : ''}<div class="grow"><h2>${esc(form.judul)}</h2><p>${esc(sub || '')}</p></div>${opts.onClose ? `<button class="ibtn" style="color:#fff" data-close>${I('x')}</button>` : ''}</div><div class="progress"><i style="width:${pct}%"></i></div></div></div>`;
     }
 
@@ -124,18 +140,36 @@ const Renderer = (() => {
         else if (form.unit_wajib && !st.unit_id && unitsOf(st.faskes_id).length) msg = 'Pilih unit layanan';
         else if (form.persetujuan && !st.setuju) msg = 'Centang persetujuan untuk melanjutkan';
         if (msg) { e.textContent = msg; e.classList.remove('hidden'); return; }
-        st.step = 0; renderPage();
+        st.mulai = new Date().toISOString(); setCtx();
+        const a = alurNow();
+        if (!a.path.length) { UI.toast('Tidak ada pertanyaan yang berlaku', 'bad'); return; }
+        st.hist = []; st.step = a.path[0]; renderPage();
       };
       bindClose();
     }
 
     function bindClose() { const c = $('[data-close]', el); if (c) c.onclick = () => opts.onClose(); }
 
-    function refreshVisibility() {
-      $$('[data-qid]', el).forEach(w => {
-        const q = form.pertanyaan.find(x => x.id === w.dataset.qid);
-        if (q) w.classList.toggle('hidden', !Core.evalLogika(q.logika, st.data));
+    /* Perbarui tampilan halaman: pertanyaan tampil/sembunyi, opsi tersaring, piping & kolom hitung, label tombol */
+    function refresh(changed) {
+      const a = alurNow();
+      const ak = Core.aktif(form, Core.bersihkan(form, st.data, ctx), ctx).q;
+      const p = pg[st.step];
+      let stop = false;
+      p.qs.forEach(q => {
+        const w = $(`[data-qid="${q.id}"]`, el); if (!w) return;
+        if (dinamis(q) && q.id !== changed) {
+          const tmp = document.createElement('div'); tmp.innerHTML = qHtml(q, st.data, C());
+          const nw = tmp.firstElementChild; w.replaceWith(nw); bind(nw);
+        }
+        const w2 = $(`[data-qid="${q.id}"]`, el);
+        const tampil = !stop && (Core.NON_INPUT[q.tipe] ? Core.evalLogika(q.logika, st.data, ctx) : !!ak[q.id] || (q.tipe === 'hitung' && Core.evalLogika(q.logika, st.data, ctx)));
+        w2.classList.toggle('hidden', !tampil);
+        if (a.ended && a.ended.q === q.id) stop = true;
       });
+      const nx = nextOf(a, st.step), btn = $('#r-next', el);
+      if (btn && !btn.disabled) btn.innerHTML = a.ended && pg[st.step].qs.some(q => q.id === a.ended.q) ? 'Selesai ' + I('check') : nx < 0 ? 'Kirim jawaban ' + I('check') : 'Lanjut ' + I('chev');
+      return a;
     }
 
     function setErr(qid, msg) {
@@ -144,41 +178,55 @@ const Renderer = (() => {
       e.textContent = msg || ''; e.classList.toggle('hidden', !msg); w.classList.toggle('has-err', !!msg);
     }
 
+    async function kirim(akhir) {
+      const btn = $('#r-next', el); if (btn) { btn.disabled = true; btn.textContent = 'Mengirim…'; }
+      const clean = Core.bersihkan(form, st.data, ctx);
+      try {
+        await opts.onSubmit({ form_id: form.id, faskes_id: st.faskes_id, unit_id: st.unit_id, mode: opts.mode, ts: st.mulai, data: clean });
+        renderThanks(akhir);
+      } catch (e) { UI.toast(e.message, 'bad'); if (btn) { btn.disabled = false; btn.textContent = 'Kirim ulang'; } }
+    }
+
     function renderPage() {
       const p = pg[st.step];
-      const last = st.step === pg.length - 1;
-      el.innerHTML = head(p.judul || ('Bagian ' + (st.step + 1) + ' dari ' + pg.length)) + `<div class="wrap narrow mt">
-        ${p.qs.map(q => qHtml(q, st.data)).join('')}
-        <div class="survey-nav"><button class="btn line lg" id="r-prev">${I('back')} Kembali</button><button class="btn lg grow" id="r-next">${last ? 'Kirim jawaban ' + I('check') : 'Lanjut ' + I('chev')}</button></div>
+      const urut = st.hist.length + 1;
+      el.innerHTML = head(Core.pipe(p.judul, form, st.data, ctx, lk) || ('Bagian ' + urut)) + `<div class="wrap narrow mt">
+        ${p.qs.map(q => qHtml(q, st.data, C())).join('')}
+        <div class="survey-nav"><button class="btn line lg" id="r-prev">${I('back')} Kembali</button><button class="btn lg grow" id="r-next">Lanjut ${I('chev')}</button></div>
       </div>`;
       window.scrollTo(0, 0);
-      refreshVisibility();
-      bind(p);
+      bind(el);
+      refresh();
       bindClose();
-      $('#r-prev', el).onclick = () => { if (st.step === 0) { st.step = -1; renderIntro(); } else { st.step--; renderPage(); } };
+      $('#r-prev', el).onclick = () => { if (!st.hist.length) { st.step = -1; renderIntro(); } else { st.step = st.hist.pop(); renderPage(); } };
       $('#r-next', el).onclick = async () => {
-        const errs = Core.validate(form, st.data);
+        const a = refresh();
+        const ids = p.qs.map(q => q.id);
+        const errs = Core.validate(form, st.data, { ctx, hanya: ids });
         let first = null;
         p.qs.forEach(q => { const m = errs[q.id]; setErr(q.id, m); if (m && !first) first = q.id; });
         if (first) { $(`[data-qid="${first}"]`, el).scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
-        if (!last) { st.step++; renderPage(); return; }
-        const btn = $('#r-next', el); btn.disabled = true; btn.textContent = 'Mengirim…';
-        // buang jawaban pertanyaan yang tersembunyi oleh logika
-        const clean = {};
-        form.pertanyaan.forEach(q => { if (!Core.NON_INPUT[q.tipe] && Core.evalLogika(q.logika, st.data) && st.data[q.id] !== undefined) { clean[q.id] = st.data[q.id]; if (st.data[q.id + '_lain']) clean[q.id + '_lain'] = st.data[q.id + '_lain']; } });
-        try {
-          await opts.onSubmit({ form_id: form.id, faskes_id: st.faskes_id, unit_id: st.unit_id, mode: opts.mode, data: clean });
-          renderThanks();
-        } catch (e) { UI.toast(e.message, 'bad'); btn.disabled = false; btn.textContent = 'Kirim ulang'; }
+        if (a.ended && ids.includes(a.ended.q)) return kirim(a.ended);
+        const nx = nextOf(a, st.step);
+        if (nx >= 0) { st.hist.push(st.step); st.step = nx; renderPage(); return; }
+        const all = Core.validate(form, st.data, { ctx });
+        const bad = Object.keys(all)[0];
+        if (bad) { // jawaban di bagian sebelumnya belum lengkap
+          const bi = pg.findIndex(x => x.qs.some(q => q.id === bad));
+          UI.toast('Masih ada jawaban wajib yang kosong', 'bad');
+          if (bi >= 0 && bi !== st.step) { st.hist = st.hist.filter(x => x < bi); st.step = bi; renderPage(); setErr(bad, all[bad]); }
+          return;
+        }
+        kirim(null);
       };
     }
 
-    function renderThanks() {
+    function renderThanks(akhir) {
       let sec = 8;
-      el.innerHTML = head('Selesai') + `<div class="wrap narrow"><div class="thanks"><div class="big">💚</div><h2>Terima kasih!</h2><p class="muted">Jawaban Anda sangat berarti untuk peningkatan mutu pelayanan kesehatan.</p>
+      el.innerHTML = head('Selesai') + `<div class="wrap narrow"><div class="thanks"><div class="big">💚</div><h2>Terima kasih!</h2><p class="muted">${akhir ? esc(Core.pipe(akhir.pesan, form, st.data, ctx, lk)) : 'Jawaban Anda sangat berarti untuk peningkatan mutu pelayanan kesehatan.'}</p>
         ${opts.kiosk ? `<p class="muted small">Kembali ke awal dalam <b id="r-cd">${sec}</b> detik…</p>` : ''}
         <div class="row mt2" style="justify-content:center">${opts.mode === 'enumerator' || opts.kiosk ? `<button class="btn lg" id="r-again">${I('plus')} Isi responden berikutnya</button>` : ''}${opts.onDone ? `<button class="btn line lg" id="r-done">Selesai</button>` : ''}</div></div></div>`;
-      const again = () => { st.step = -1; st.data = {}; st.setuju = false; if (!opts.unit_id && opts.mode !== 'enumerator') st.unit_id = ''; renderIntro(); };
+      const again = () => { st.step = -1; st.hist = []; st.data = {}; st.setuju = false; if (!opts.unit_id && opts.mode !== 'enumerator') st.unit_id = ''; renderIntro(); };
       const a = $('#r-again', el); if (a) a.onclick = () => { clearInterval(t); again(); };
       const d = $('#r-done', el); if (d) d.onclick = () => { clearInterval(t); opts.onDone(); };
       let t = null;
@@ -186,8 +234,9 @@ const Renderer = (() => {
       bindClose();
     }
 
-    function bind(p) {
-      const changed = (qid) => { setErr(qid, ''); refreshVisibility(); };
+    function bind(root) {
+      const el = root;
+      const changed = (qid) => { setErr(qid, ''); refresh(qid); };
       $$('[data-in]', el).forEach(inp => {
         const ev = inp.tagName === 'SELECT' ? 'change' : 'input';
         inp.addEventListener(ev, () => {
@@ -207,7 +256,7 @@ const Renderer = (() => {
             if (x.closest('.stars')) x.classList.toggle('on', parseInt(x.dataset.v, 10) <= parseInt(o.dataset.v, 10));
             else x.classList.toggle('on', on);
           });
-          const lain = $(`[data-lain="${qid}"]`, el);
+          const lain = $(`[data-lain="${qid}"]`, el.closest ? (el.closest('.q') || el) : el);
           if (lain) lain.classList.toggle('hidden', o.dataset.v !== 'lainnya');
           changed(qid);
         };
@@ -255,7 +304,8 @@ const Renderer = (() => {
       });
     }
 
-    if (opts.startAtPage) { st.step = 0; renderPage(); } else renderIntro();
+    setCtx();
+    if (opts.startAtPage && pg.length) { st.mulai = new Date().toISOString(); setCtx(); st.step = alurNow().path[0] || 0; renderPage(); } else renderIntro();
   }
 
   return { mount, pages };

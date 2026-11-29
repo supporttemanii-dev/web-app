@@ -1,99 +1,125 @@
 # Survey Master by PUI-PT CPHI Universitas Udayana
 
-Aplikasi Survei Kepuasan Masyarakat (SKM) Layanan Kesehatan
+Platform Survei Kepuasan Masyarakat (SKM) Layanan Kesehatan — versi 2.0 (workspace proyek)
 
-Aplikasi web (PWA) untuk Survei Kepuasan Masyarakat di Puskesmas dan Rumah Sakit, sesuai **PermenPAN-RB No. 14 Tahun 2017**.
+Aplikasi web (PWA) untuk Survei Kepuasan Masyarakat di Puskesmas, klinik dan rumah sakit, sesuai **PermenPAN-RB No. 14 Tahun 2017**.
 Frontend (HTML/CSS/JS) di-host di **GitHub Pages**; data disimpan di **Google Spreadsheet/Drive** melalui **Google Apps Script**.
 
-## Fitur
+## Yang baru di versi 2.0
 
 | Fitur | Keterangan |
 |---|---|
-| Tampilan super-app | Menu kotak seperti m-banking/Gojek, bottom navigation, responsif HP–tablet–desktop, bisa dipasang ke layar utama (PWA) |
-| Instrumen Standar | 9 unsur SKM (skala 1–4), profil responden (umur, JK, pendidikan, pekerjaan, jenis pembayaran), saran |
-| Instrumen Baru (Form Builder) | 22 tipe pertanyaan: teks, angka, pilihan, kotak centang, dropdown, ya/tidak, skala SKM, rating bintang, skala linear/NPS, matriks, tanggal/jam, GPS, foto, tanda tangan, keterangan, pemisah halaman. Ada logika tampil (DAN/ATAU), validasi, opsi "Lainnya", tempel banyak opsi, impor/ekspor JSON |
-| Cakupan fasilitas | 1 instrumen untuk 1 fasilitas, atau 1 instrumen untuk banyak fasilitas; unit layanan bisa dibatasi |
-| Mode isian | Enumerator (login, **offline** + antrean sinkron), Responden (tautan/QR/WhatsApp), Kiosk tablet (kembali ke awal otomatis) |
-| Peran & akun | Super Admin, Project Koordinator, Data Manager, Enumerator, Responden (tanpa login). Petugas mendaftar sendiri dengan email + password, lalu disetujui Super Admin |
-| Dashboard | IKM, mutu A–D, NRR per unsur, tren, kelompok umur, perbandingan fasilitas & unit, profil responden, saran |
-| Dashboard publik | Hanya data agregat (tanpa data pribadi), kode **iframe embed** untuk website lain |
-| Laporan otomatis | Sistematika Bab I–V + kata pengantar, kop instansi, tanda tangan, rencana tindak lanjut, lampiran. Ekspor **PDF, Word (.docx), Excel**, cetak |
-| Impor / migrasi data | Unggah Excel/CSV/ODS dari Google Form, Sheets, KoboToolbox, Clappia, ODK, atau rekap manual. Kolom dicocokkan otomatis (bisa diubah), jawaban berupa teks label atau kode dikonversi otomatis, nilai yang tidak cocok dipadankan manual, fasilitas & unit dicocokkan dengan nama/kode. Tersedia template Excel. Impor ulang tidak menggandakan data. Data langsung masuk dashboard & laporan |
-| Periode | Bulanan, triwulan, semester, tahunan, sesuai periode survei, atau rentang bebas. Respons disimpan di **spreadsheet terpisah per periode** |
-| UU PDP | Persetujuan responden, penanda "data pribadi" (disamarkan untuk peran tertentu dan tidak tampil di dashboard publik), log audit |
+| **Beranda paket layanan** | Halaman depan menampilkan 5 paket: Uji Coba Gratis (30 hari), Fasilitas Mandiri (Rp5 jt/tahun), Fasilitas + Enumerator (Rp8 jt/survei), Wilayah/Dinkes (Rp100 jt/tahun), Enterprise. Setiap paket punya halaman detail: fitur, tabel batas paket, 3 use case, alur kerja, FAQ, tombol **Pesan paket** dan **Hubungi kami** (https://yayasan-pikat.org/) |
+| **Workspace proyek (ala Trello/Asana)** | Setiap **Project Koordinator** membuat & mengelola proyeknya sendiri. Tampilan kartu atau **papan Kanban per tahap** (Persiapan → Pengumpulan → Analisis → Pelaporan → Selesai), seret-lepas di desktop |
+| **Anggota & undangan** | Koordinator menambah anggota via email atau **tautan undangan** (bisa dikirim lewat WhatsApp). Pendaftar lewat undangan langsung aktif & masuk proyek. Peran per proyek: Koordinator Proyek, Data Manager, Enumerator, Pengamat — satu akun bisa berbeda peran di proyek berbeda |
+| **Visibilitas proyek** | *Pengisian publik* dan *Dashboard publik* diatur terpisah per proyek. Proyek terbatas hanya bisa dibuka anggota |
+| **Tugas tim** | Papan Kanban tugas (Belum/Sedang/Selesai) dengan PIC, tenggat, prioritas, target & capaian. Enumerator dapat memperbarui tugasnya sendiri |
+| **Paket & kuota otomatis** | Jumlah proyek, fasilitas per proyek, batas respons, mode pengisian, impor data, dashboard publik dan masa berlaku dibatasi otomatis sesuai paket |
+| **Skip logic lengkap** | Tampil bersyarat (DAN/ATAU, 13 operator), logika bagian, lompat per pilihan & Ya/Tidak, "lanjut ke" per bagian, **akhiri survei** (skrining), **filter opsi**, **piping** `{id}`, **kolom hitung** (rumus: `jika`, `minggu_antara`, `tahun_antara`, `tambah_hari`, dsb.), aturan validasi antarjawaban, variabel konteks (fasilitas, unit, mode, tanggal, hari, jam), **pemeriksa logika** di Form Builder |
+| **Kop laporan per proyek** | Nama instansi & penandatangan laporan dapat diatur per proyek |
+| **Super Admin** | Menyetujui akun Koordinator + menetapkan paket/kuota/masa berlaku, mengelola pesanan paket, melihat semua proyek |
+
+## Fitur inti (tetap)
+
+Instrumen standar 9 unsur, form builder 23 tipe pertanyaan, mode enumerator **offline**, responden (tautan/QR/WhatsApp), kiosk, dashboard IKM dengan n dan %, dashboard publik + embed, laporan Bab I–V ringkas/**lengkap** (narasi analitis + literatur) dalam PDF/Word/Excel, impor data dari platform lain, spreadsheet respons per periode, perlindungan data pribadi (UU PDP).
 
 ## Struktur folder
 
 ```
-index.html          aplikasi utama
-embed.html          dashboard publik untuk iframe
+index.html            aplikasi utama
+embed.html            dashboard publik untuk iframe
 manifest.json, sw.js  PWA & cache offline
-css/app.css         gaya (warna utama mengikuti Pengaturan)
-icons/              logo.png (kop & poster), logo-icon.png (ikon header), logo-mitra.png (banner mitra), icon-192/512 (ikon PWA)
-js/config.js        ← ISI API_URL
-js/core.js          logika IKM, validasi, agregasi (dipakai juga di Apps Script)
-js/api.js           koneksi API, sesi, antrean offline
-js/mock.js          server tiruan untuk MODE DEMO
-js/renderer.js      tampilan pengisian survei
-js/builder.js       form builder
-js/dashboard.js     dashboard & grafik
-js/report.js        laporan Bab I–V + ekspor PDF/Word/Excel
-js/admin.js         menu pengelolaan
-js/importer.js      impor/migrasi data Excel/CSV
-js/app.js           router & beranda
-apps-script/        Code.gs, Core.gs, appsscript.json → salin ke Google Apps Script
+css/app.css           gaya
+icons/                logo
+js/config.js          ← ISI API_URL
+js/core.js            IKM, skip logic, validasi, paket (dipakai juga di Apps Script → Core.gs)
+js/server.js          SELURUH aksi backend: akun, proyek, anggota, tugas, respons (→ Server.gs)
+js/mock.js            penyimpanan localStorage untuk MODE DEMO (memakai server.js yang sama)
+js/api.js             koneksi API, sesi, proyek aktif, antrean offline
+js/workspace.js       beranda paket, workspace proyek, Kanban, tugas, anggota, undangan
+js/paket-info.js      isi halaman paket (use case, FAQ) — mudah disunting
+js/renderer.js        tampilan pengisian survei (mengikuti alur skip logic)
+js/builder.js         form builder + editor logika
+js/dashboard.js, report.js, narasi.js, admin.js, importer.js, app.js
+apps-script/          Code.gs, Core.gs, Server.gs, appsscript.json → salin ke Google Apps Script
 ```
 
 ## Coba dulu (mode demo)
 
-Biarkan `API_URL` kosong di `js/config.js`, lalu buka lewat server lokal (`npx serve .` atau `python -m http.server`) atau langsung dari GitHub Pages. Di halaman **Masuk Petugas**, pakai akun demo (`superadmin@demo.id`, `koordinator@demo.id`, `datamanager@demo.id`, `enumerator@demo.id`) dengan password `demo1234`. Ada 2 pendaftaran contoh yang menunggu persetujuan. Data contoh (5 fasilitas, 320 respons) tersimpan di browser.
+Biarkan `API_URL` kosong di `js/config.js`, lalu buka lewat server lokal (`python -m http.server`) atau GitHub Pages. Password semua akun demo: `demo1234`.
+
+| Akun | Isi demo |
+|---|---|
+| `superadmin@demo.id` | semua proyek, 2 pendaftaran menunggu, 2 pesanan paket |
+| `koordinator@demo.id` | paket Wilayah, 3 proyek: **SKM Puskesmas Kota Maju** (534 respons), **Survei Pengalaman Pasien KIA** (contoh skip logic kehamilan + kolom hitung usia kehamilan/HPL), **SKM RSUD 2027** (persiapan, terbatas) |
+| `datamanager@demo.id` | Data Manager di 2 proyek |
+| `enumerator@demo.id` | Enumerator di 2 proyek, punya tugas |
+| `kadinkes@demo.id` | Pengamat (dashboard & laporan saja) |
+
+Data demo tersimpan di browser; **Pengaturan → Reset data demo** mengembalikannya.
 
 ## Pemasangan produksi
 
-### 1. Backend Google Apps Script
-1. Buka https://script.google.com, lalu **New project**. Beri nama, misalnya "Survey Master API".
-2. Buat file **Code.gs** dan tempel isi `apps-script/Code.gs`.
-3. Buat file baru **Core.gs** dan tempel isi `js/core.js` (sama dengan `apps-script/Core.gs`).
-4. (Opsional) Project Settings → centang "Show appsscript.json", lalu tempel `apps-script/appsscript.json`.
-5. Pilih fungsi **setup**, lalu **Run**, lalu izinkan akses. Langkah ini membuat folder "SKM Kesehatan - Data", spreadsheet Master, dan menjadikan akun Anda **Super Admin**.
-6. **Deploy → New deployment → Web app**: *Execute as: Me*, *Who has access: Anyone*. Salin URL yang berakhiran `/exec`.
+### 1. Backend Google Apps Script (3 file)
+1. https://script.google.com → **New project**.
+2. **Code.gs** ← isi `apps-script/Code.gs`. Isi `ADMIN_EMAIL` dan `ADMIN_PASSWORD_AWAL` di bagian atas.
+3. File baru **Core.gs** ← isi `apps-script/Core.gs` (= `js/core.js`).
+4. File baru **Server.gs** ← isi `apps-script/Server.gs` (= `js/server.js`).
+5. (Opsional) tampilkan & tempel `appsscript.json`.
+6. Pilih fungsi **setup** → **Run** → izinkan akses. Membuat folder Drive, spreadsheet Master (termasuk sheet `projects`, `members`, `invites`, `tasks`, `orders`), dan akun **Super Admin**.
+7. **Deploy → New deployment → Web app**: *Execute as: Me*, *Who has access: Anyone*. Salin URL `/exec`.
 
-### 2. Akun & login (email + password)
-- Sebelum menjalankan `setup()`, isi `ADMIN_EMAIL` (boleh kosong = email akun Google Anda) dan `ADMIN_PASSWORD_AWAL` di bagian atas **Code.gs**. Saat login pertama, Super Admin wajib mengganti password.
-- Petugas mendaftar sendiri di halaman **Daftar akun petugas** (`…/#/daftar`) dengan mengisi nama, email, password, peran yang diajukan, dan fasilitas tugas. Status akun menjadi **menunggu**.
-- Super Admin membuka **Pengguna → Menunggu**, menyesuaikan peran dan fasilitas, lalu **Setujui** atau **Tolak**. Akun yang disetujui langsung bisa masuk.
-- Super Admin juga bisa menambah akun langsung dengan password sementara, mengatur ulang password, atau menonaktifkan akun.
-- Keamanan: password di-hash (SHA-256 berulang + salt per pengguna + kunci rahasia server) dan tidak pernah disimpan dalam bentuk asli. Setelah 5 kali gagal, akun dikunci 15 menit. Sesi login berlaku 14 hari agar enumerator tetap bisa bekerja offline.
-- Tidak perlu Google Cloud Console atau OAuth.
+> **Memperbarui dari versi 1.x:** salin ketiga file, jalankan `setup()` sekali lagi (kolom baru ditambahkan otomatis, dan data lama dipindahkan ke proyek "Proyek Utama" milik Super Admin), lalu **Deploy → Manage deployments → Edit → New version**. Fungsi `migrasiKeProyek()` dapat dijalankan manual bila diperlukan.
 
-### 3. Frontend di GitHub Pages
-1. Isi `js/config.js`:
-   ```js
-   API_URL: 'https://script.google.com/macros/s/XXXX/exec',
-   ```
-2. Unggah semua file ke repositori GitHub, lalu buka **Settings → Pages → Deploy from branch (main / root)**.
-3. Buka `https://USERNAME.github.io/NAMA-REPO/`.
+Opsional: jalankan `siapkanDemoKotaMaju()` untuk membuat proyek contoh, lalu impor `Data_Dummy_SKM_Puskesmas_Kota_Maju_534.xlsx` dari menu Impor Data di proyek tersebut.
 
-### 4. Langkah awal di aplikasi
-1. **Pengaturan**: nama instansi, alamat, kepala dinas, 3 jenis logo (utama, ikon, banner mitra), dan warna. Logo bawaan sudah memakai CPHI, Universitas Udayana, dan PUI-PT.
-2. **Faskes & Unit**: tambahkan Puskesmas/RS. Unit standar bisa diisi otomatis.
-3. **Periode Survei**: misalnya "Semester I 2027". Spreadsheet respons dibuat otomatis.
-4. **Pengguna**: bagikan tautan pendaftaran (`…/#/daftar`) ke petugas, lalu setujui pendaftaran mereka di tab **Menunggu**.
-5. **Form Builder → Instrumen Standar**: atur cakupan dan mode, ubah status ke **Aktif**, lalu simpan.
-6. **QR & Tautan**: cetak poster QR atau kirim tautan WhatsApp. **Mode Kiosk** dipakai untuk tablet.
-7. **Impor Data** (opsional): migrasikan data lama dari platform lain. Unduh template atau langsung unggah file ekspor platform lama.
-8. **Embed Dashboard**: aktifkan dashboard publik, lalu salin kode iframe ke website resmi.
+### 2. Frontend di GitHub Pages
+1. Isi `API_URL` di `js/config.js`.
+2. Unggah semua file ke repositori → **Settings → Pages → Deploy from branch**.
+
+### 3. Alur penggunaan
+1. Calon koordinator memilih paket di beranda → **Daftar** (jenis akun *Project Koordinator*) atau **Pesan paket**.
+2. Super Admin: **Akun Pengguna → Menunggu** → tetapkan paket, kuota & masa berlaku → **Setujui**. Pesanan masuk di **Pesanan Paket**.
+3. Koordinator: **Proyek baru** → atur visibilitas & kop laporan → **Faskes & Unit** → **Periode** → **Form Builder** (instrumen standar / baru + logika) → status **Aktif**.
+4. **Anggota**: buat tautan undangan per peran, kirim via WhatsApp. **Tugas Tim**: bagi target pengumpulan data.
+5. Kumpulkan data (Isi Survei/QR/Kiosk) → validasi di **Data Respons** → **Dashboard** → **Laporan SKM** → publikasikan.
+
+## Hak akses ringkas
+
+| Aksi | Koordinator Proyek | Data Manager | Enumerator | Pengamat |
+|---|---|---|---|---|
+| Form, faskes, periode, anggota, visibilitas | ✔ | | | |
+| Kelola tugas | ✔ | ✔ | tugas sendiri | |
+| Data respons, validasi, impor | ✔ | ✔ | | |
+| Dashboard & laporan | ✔ | ✔ | | ✔ |
+| Mengisi survei (termasuk offline) | ✔ | ✔ | ✔ | |
+
+## Kecepatan & keamanan
+
+**Kecepatan**
+- Mode produksi tidak memuat file demo (±90 KB lebih ringan); logo dikompres (±400 KB → ±70 KB). Pustaka berat (grafik, PDF, Word, Excel, QR) baru diunduh saat dibutuhkan, lalu disimpan cache PWA.
+- Server menyimpan hasil hitung dashboard/IKM & jumlah respons di CacheService; cache otomatis diperbarui setiap ada data masuk/diubah/dihapus. Dashboard publik yang sering dibuka tidak membaca ulang spreadsheet.
+- Pembacaan tabel diingat selama satu permintaan; respons dipecah per periode agar spreadsheet tetap ringan.
+- Batas yang tidak bisa dihindari: setiap panggilan Apps Script butuh ±1–3 detik (lebih lama pada panggilan pertama setelah lama tidak dipakai). Pengisian survei tidak menunggu server karena form tersimpan di perangkat dan jawaban dikirim di latar belakang.
+
+**Keamanan**
+- Password di-hash (SHA-256 berulang + salt + kunci rahasia), 5× salah → terkunci 15 menit. Token sesi ditandatangani HMAC dan terikat pada password: **ganti/reset password langsung mengeluarkan semua perangkat lain**; menonaktifkan akun langsung memutus akses.
+- Semua hak akses diperiksa di server per proyek & per peran (bukan hanya disembunyikan di tampilan).
+- Content-Security-Policy membatasi skrip hanya dari situs sendiri dan jsDelivr; pustaka CDN dikunci versi + **Subresource Integrity** (ditolak bila file diubah pihak lain).
+- Anti-spam: honeypot di formulir daftar/pesan, batas laju (daftar 30/jam, pesanan 20/jam, isi survei publik 120/menit per form, login 300/menit), maks. 3 data per kiriman publik dan ±3 MB per respons.
+- Teks diamankan dari injeksi HTML & rumus spreadsheet; dashboard publik tanpa data pribadi & teks bebas.
+- Spreadsheet/Drive tetap privat milik akun pemasang; hanya logo di folder "Publik" yang dibagikan.
+- Saran operasional: gunakan akun Google khusus instansi dengan verifikasi 2 langkah untuk memasang Apps Script, jangan bagikan spreadsheet Master, dan jalankan Deploy versi baru setiap memperbarui kode.
 
 ## Tidak bisa masuk sebagai Super Admin?
-1. Pastikan **Core.gs** sudah diisi dengan `js/core.js` versi terbaru, bukan hanya Code.gs.
-2. Di editor Apps Script, pilih fungsi **cekAkun** lalu Run, dan lihat *Execution log*. Log menampilkan email yang terdaftar, status akun, dan apakah password cocok.
-3. Bila password tidak cocok atau akun belum ada, pilih **resetAdmin** lalu Run. Password Super Admin akan diatur ke `ADMIN_PASSWORD_AWAL` dan kunci percobaan gagal dibuka.
-4. Setelah mengubah kode, buka **Deploy → Manage deployments → Edit → Version: New version → Deploy**. Tanpa langkah ini, server masih menjalankan kode lama.
+1. Pastikan **Core.gs** dan **Server.gs** berisi versi terbaru.
+2. Jalankan **cekAkun** dan lihat *Execution log*.
+3. Jalankan **resetAdmin** untuk mengatur password ke `ADMIN_PASSWORD_AWAL`.
+4. Setelah mengubah kode: **Deploy → Manage deployments → Edit → Version: New version**.
 
 ## Catatan teknis
-- Permintaan ke Apps Script memakai `Content-Type: text/plain` agar tidak memicu preflight CORS.
-- Sesi login berlaku 14 hari (`TOKEN_DAYS`) supaya enumerator bisa bekerja offline lalu sinkron belakangan. Pengiriman ganda dicegah dengan `client_uuid`.
-- Foto dan tanda tangan disimpan sebagai berkas di folder Drive "Lampiran"; spreadsheet hanya menyimpan URL-nya.
-- Skema form yang melebihi 45.000 karakter otomatis disimpan sebagai berkas JSON di Drive.
-- Kuota Apps Script akun gratis memadai untuk ribuan respons per hari. Untuk data sangat besar, buat periode baru agar spreadsheet tetap ringan.
-- Setelah memperbarui file aplikasi, naikkan `VER` di `sw.js` agar cache perangkat ikut diperbarui.
+- Logika backend ditulis sekali di `js/server.js`; mode demo dan Apps Script hanya berbeda adaptor penyimpanan, sehingga perilaku izin, kuota dan skip logic identik.
+- Skip logic dievaluasi ulang di server: jawaban dari pertanyaan yang tersembunyi/terlewati dibuang, kolom hitung dihitung ulang, dan respons yang terhenti oleh "akhiri survei" disimpan berstatus `tidak_memenuhi` (tidak masuk perhitungan IKM).
+- Lompatan hanya boleh maju sehingga alur tidak bisa berputar.
+- Permintaan ke Apps Script memakai `Content-Type: text/plain` (tanpa preflight CORS). Sesi 14 hari untuk kerja offline; pengiriman ganda dicegah dengan `client_uuid`.
+- Setelah memperbarui file, naikkan `VER` di `sw.js`.

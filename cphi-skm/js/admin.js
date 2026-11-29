@@ -29,7 +29,7 @@ const Admin = (() => {
     const forms = M().forms;
     const f = forms.find(x => x.id === q.form) || forms.find(x => x.status === 'aktif') || forms[0];
     const st = { form_id: f ? f.id : '', faskes_id: q.fk || '', unit_id: '', dari: '', sampai: '', status: '' };
-    if (!Session.is('superadmin', 'koordinator') && Master.myFaskes().length === 1) st.faskes_id = Master.myFaskes()[0].id;
+    if (Session.peran() !== 'pemilik' && Master.myFaskes().length === 1) st.faskes_id = Master.myFaskes()[0].id;
     return st;
   }
   const flt = st => ({ faskes_id: st.faskes_id, unit_id: st.unit_id, dari: st.dari, sampai: st.sampai, status: st.status });
@@ -117,7 +117,7 @@ const Admin = (() => {
     return s.length > 40 ? s.slice(0, 40) + '…' : s;
   }
   function detail(form, r, refresh) {
-    const canEdit = Session.is('superadmin', 'datamanager');
+    const canEdit = Session.bisa('edit_data');
     const val = (q, v) => {
       if (v === undefined || v === '') return '<span class="muted">—</span>';
       if (typeof v === 'string' && (v.startsWith('data:image') )) return `<img src="${esc(v)}" style="max-width:100%;max-height:160px;border-radius:8px">`;
@@ -202,7 +202,7 @@ const Admin = (() => {
       App.view(UI.topbar('Laporan SKM') + `<div class="wrap mt"><div class="grid2"><div>
         <div class="card"><h3>1. Data survei</h3>
           <div class="field"><label>Survei</label><select class="inp" id="lp-form">${UI.opts(M().forms, st.form_id, 'id', 'judul')}</select></div>
-          <div class="field"><label>Cakupan</label><select class="inp" id="lp-fk">${UI.opts(Master.myFaskes(), st.faskes_id, 'id', 'nama', Session.is('superadmin', 'koordinator') ? 'Semua fasilitas (laporan Dinas)' : 'Semua fasilitas saya')}</select></div>
+          <div class="field"><label>Cakupan</label><select class="inp" id="lp-fk">${UI.opts(Master.myFaskes(), st.faskes_id, 'id', 'nama', Session.peran() === 'pemilik' ? 'Semua fasilitas' : 'Semua fasilitas saya')}</select></div>
           <div class="field"><label>Jenis laporan</label><select class="inp" id="lp-jl"><option value="lengkap" ${meta.jenis_laporan === 'lengkap' ? 'selected' : ''}>Lengkap — narasi, analisis, pembahasan & daftar pustaka</option><option value="ringkas" ${meta.jenis_laporan === 'ringkas' ? 'selected' : ''}>Ringkas — format standar Bab I–V</option></select></div>
           <div class="field"><label>Periode laporan</label><select class="inp" id="lp-jenis">${[['periode', 'Sesuai periode survei'], ['bulan', 'Bulanan'], ['triwulan', 'Triwulan'], ['semester', 'Semester'], ['tahun', 'Tahunan'], ['custom', 'Rentang tanggal bebas']].map(o => `<option value="${o[0]}" ${meta.jenis === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select></div>
           <div class="row" id="lp-pv">${periodInputs()}</div>
@@ -372,44 +372,48 @@ const Admin = (() => {
     }
   }
 
-  /* ================= PENGGUNA (persetujuan akun) ================= */
+  /* ================= PENGGUNA (Super Admin: persetujuan akun, paket & kuota) ================= */
   let userTab = 'menunggu';
+  function paketFields(u, pre) {
+    const pk = u.paket || 'uji_coba';
+    return `<div class="pk-box" id="${pre}-pkbox"><div class="field"><label>Paket layanan</label><select class="inp" id="${pre}-pk">${Object.keys(Core.PAKET).map(k => `<option value="${k}" ${pk === k ? 'selected' : ''}>${esc(Core.PAKET[k].nama)}${u.minta === 'koordinator' && u.status === 'menunggu' && pk === k ? ' (diajukan)' : ''}</option>`).join('')}</select></div>
+      <div class="row" style="gap:8px"><div class="field grow"><label>Kuota proyek</label><input class="inp" type="number" min="0" id="${pre}-kq" value="${esc(u.kuota_proyek || '')}" placeholder="ikut paket"></div>
+      <div class="field grow"><label>Berlaku s.d.</label><input class="inp" type="date" id="${pre}-exp" value="${esc(String(u.paket_berakhir || '').slice(0, 10))}"></div></div>
+      <div class="help" id="${pre}-pkinfo"></div></div>`;
+  }
+  function bindPaket(s, pre) {
+    const info = () => { const p = Core.PAKET[$('#' + pre + '-pk', s).value]; $('#' + pre + '-pkinfo', s).textContent = `${p.nama}: ${p.proyek || '∞'} proyek · ${p.fasilitas || '∞'} fasilitas/proyek · ${p.respons ? p.respons + ' respons' : 'respons tak terbatas'}${p.hari ? ' · ' + p.hari + ' hari (kosongkan tanggal = otomatis)' : ''}`; };
+    $('#' + pre + '-pk', s).onchange = info; info();
+    const r = $('#' + pre + '-r', s), box = $('#' + pre + '-pkbox', s);
+    const tog = () => box.classList.toggle('hidden', r.value !== 'koordinator'); r.onchange = tog; tog();
+  }
   async function pengguna() {
-    await Master.load(true);
-    const list = M().users || [];
+    const list = await API.call('users');
     const grp = { menunggu: list.filter(u => u.status === 'menunggu'), aktif: list.filter(u => (u.status || 'disetujui') === 'disetujui' && truthy(u.aktif)), lain: list.filter(u => u.status === 'ditolak' || ((u.status || 'disetujui') === 'disetujui' && !truthy(u.aktif))) };
     if (userTab === 'menunggu' && !grp.menunggu.length) userTab = 'aktif';
-    const fkNames = ids => (ids || []).length ? ids.map(id => Master.faskesName(id)).join(', ') : 'Semua fasilitas';
-    const row = u => `<div class="li" data-e="${esc(u.email)}"><div class="li-ico ${u.status === 'menunggu' ? 'c3' : u.status === 'ditolak' ? 'c10' : 'c5'}">${I('user')}</div>
-      <div class="grow"><div class="li-t">${esc(u.nama || u.email)}</div><div class="li-s">${esc(u.email)}${u.telepon ? ' · ' + esc(u.telepon) : ''}</div>
-      <div class="li-s">${u.status === 'menunggu' ? 'Mengajukan: ' : ''}<b>${esc(Core.ROLES[u.role] || u.role)}</b> · ${esc(fkNames(u.faskes_ids))}</div>
+    const row = u => `<div class="li" data-e="${esc(u.email)}"><div class="li-ico ${u.status === 'menunggu' ? 'c3' : u.status === 'ditolak' ? 'c10' : u.role === 'koordinator' ? 'c1' : 'c5'}">${I(u.role === 'koordinator' ? 'brief' : 'user')}</div>
+      <div class="grow"><div class="li-t">${esc(u.nama || u.email)}</div><div class="li-s">${esc(u.email)}${u.instansi ? ' · ' + esc(u.instansi) : ''}${u.telepon ? ' · ' + esc(u.telepon) : ''}</div>
+      <div class="li-s">${u.status === 'menunggu' ? 'Mengajukan: <b>' + esc(Core.ROLES[u.minta] || u.minta || '-') + '</b>' + (u.minta === 'koordinator' ? ' · paket ' + esc((Core.PAKET[u.paket] || {}).nama || '-') : '') : '<b>' + esc(Core.ROLES[u.role] || u.role) + '</b>' + (u.role === 'koordinator' ? ' · ' + esc(u.kuota.nama) + ' · kuota ' + (u.kuota.proyek || '∞') + ' proyek' + (u.paket_berakhir ? ' · s.d. ' + esc(String(u.paket_berakhir).slice(0, 10)) : '') : '')}</div>
       ${u.status === 'menunggu' && u.catatan ? `<div class="li-s" style="font-style:italic">"${esc(u.catatan)}"</div>` : ''}</div>
       ${u.status === 'menunggu' ? `<span class="chip warn">menunggu</span>` : u.status === 'ditolak' ? '<span class="chip bad">ditolak</span>' : !truthy(u.aktif) ? '<span class="chip gray">nonaktif</span>' : ''}</div>`;
-    App.view(UI.topbar('Pengguna', { right: `<button class="ibtn" id="u-add" title="Tambah langsung">${I('plus')}</button>` }) + `<div class="wrap narrow mt">
-      <div class="seg" id="u-tabs"><button data-t="menunggu" class="${userTab === 'menunggu' ? 'on' : ''}">Menunggu ${grp.menunggu.length ? `<span class="badge">${grp.menunggu.length}</span>` : ''}</button><button data-t="aktif" class="${userTab === 'aktif' ? 'on' : ''}">Aktif (${grp.aktif.length})</button><button data-t="lain" class="${userTab === 'lain' ? 'on' : ''}">Nonaktif/ditolak (${grp.lain.length})</button></div>
-      ${userTab === 'menunggu' ? `<div class="card small mt" style="background:var(--pri-soft);box-shadow:none">Petugas mendaftar sendiri lewat halaman <b>Daftar akun petugas</b>. Tinjau, sesuaikan peran & fasilitas, lalu setujui.<div class="row mt"><input class="inp grow" readonly value="${esc(App.base + '#/daftar')}" style="padding:7px 10px;font-size:12px"><button class="btn sm" id="u-copy">${I('copy')} Salin tautan daftar</button></div></div>` : ''}
+    App.view(UI.topbar('Akun Pengguna', { right: `<button class="ibtn" id="u-add" title="Tambah langsung">${I('plus')}</button>` }) + `<div class="wrap narrow mt">
+      <div class="seg" id="u-tabs"><button data-t="menunggu" class="${userTab === 'menunggu' ? 'on' : ''}">Menunggu ${grp.menunggu.length ? `<span class="badge">${grp.menunggu.length}</span>` : ''}</button><button data-t="aktif" class="${userTab === 'aktif' ? 'on' : ''}">Aktif (${grp.aktif.length})</button><button data-t="lain" class="${userTab === 'lain' ? 'on' : ''}">Nonaktif (${grp.lain.length})</button></div>
+      ${userTab === 'menunggu' ? `<div class="card small mt" style="background:var(--pri-soft);box-shadow:none"><b>Project Koordinator</b> perlu persetujuan Anda (tetapkan paket & kuota). Anggota tim yang mendaftar lewat <b>tautan undangan proyek</b> langsung aktif tanpa persetujuan.</div>` : ''}
       <div class="list mt">${grp[userTab].length ? grp[userTab].map(row).join('') : UI.empty(userTab === 'menunggu' ? 'Tidak ada pendaftaran yang menunggu.' : 'Tidak ada data.', 'users')}</div></div>`);
     $$('#u-tabs button').forEach(b => b.onclick = () => { userTab = b.dataset.t; pengguna(); });
-    const cp = $('#u-copy'); if (cp) cp.onclick = () => UI.copy(App.base + '#/daftar');
     $('#u-add').onclick = () => edit();
     $$('[data-e]').forEach(li => li.onclick = () => { const u = list.find(x => x.email === li.dataset.e); u.status === 'menunggu' ? review(u) : edit(u); });
 
-    function fkPicker(sel) {
-      return `<div class="field"><label>Fasilitas yang ditugaskan</label><div class="help" style="margin:-2px 0 6px">Kosongkan = semua fasilitas (berlaku untuk Data Manager & Enumerator).</div>
-        ${M().faskes.map(f => `<label class="opt multi ${sel.has(f.id) ? 'on' : ''}" data-f="${f.id}"><span class="dot"></span><span>${esc(f.nama)}</span></label>`).join('')}</div>`;
-    }
-    function bindFk(s, sel) { $$('[data-f]', s).forEach(o => o.onclick = e => { e.preventDefault(); const id = o.dataset.f; sel.has(id) ? sel.delete(id) : sel.add(id); o.classList.toggle('on'); }); }
-
+    const roleSel = (id, v) => `<div class="field"><label>Jenis akun</label><select class="inp" id="${id}">${Object.keys(Core.ROLES).map(r => `<option value="${r}" ${v === r ? 'selected' : ''}>${Core.ROLES[r]}</option>`).join('')}</select><div class="help">Peran di dalam proyek (Data Manager, Enumerator, Pengamat) diatur oleh Koordinator masing-masing proyek.</div></div>`;
     function review(u) {
-      const sel = new Set(u.faskes_ids || []);
-      const s = UI.sheet(`<div class="card" style="box-shadow:none;border:1px solid var(--line);padding:12px"><b>${esc(u.nama)}</b><div class="small muted">${esc(u.email)}${u.telepon ? ' · ' + esc(u.telepon) : ''}<br>Mendaftar ${fmt.dt(u.dibuat)}</div>${u.catatan ? `<div class="small mt" style="font-style:italic">"${esc(u.catatan)}"</div>` : ''}</div>
-        <div class="field mt"><label>Peran yang diberikan</label><select class="inp" id="rv-r">${Object.keys(Core.ROLES).map(r => `<option value="${r}" ${u.role === r ? 'selected' : ''}>${Core.ROLES[r]}${u.role === r ? ' (diajukan)' : ''}</option>`).join('')}</select></div>
-        ${fkPicker(sel)}
+      const s = UI.sheet(`<div class="card" style="box-shadow:none;border:1px solid var(--line);padding:12px"><b>${esc(u.nama)}</b><div class="small muted">${esc(u.email)}${u.telepon ? ' · ' + esc(u.telepon) : ''}${u.instansi ? '<br>' + esc(u.instansi) : ''}<br>Mendaftar ${fmt.dt(u.dibuat)}</div>${u.catatan ? `<div class="small mt" style="font-style:italic">"${esc(u.catatan)}"</div>` : ''}</div>
+        ${roleSel('rv-r', u.minta || 'pengguna')}${paketFields(u, 'rv')}
         <div class="row mt"><button class="btn danger grow" id="rv-no">${I('x')} Tolak</button><button class="btn grow" id="rv-ok">${I('check')} Setujui</button></div>`, { title: 'Tinjau pendaftaran' });
-      bindFk(s, sel);
+      bindPaket(s, 'rv');
       $('#rv-ok', s).onclick = async () => {
-        if ($('#rv-r', s).value === 'superadmin' && !(await UI.confirm('Berikan akses Super Admin penuh kepada ' + u.email + '?', 'Ya, berikan'))) return;
-        await API.call('approveUser', { email: u.email, setuju: true, role: $('#rv-r', s).value, faskes_ids: Array.from(sel) });
+        const role = $('#rv-r', s).value;
+        if (role === 'superadmin' && !(await UI.confirm('Berikan akses Super Admin penuh kepada ' + u.email + '?', 'Ya, berikan'))) return;
+        await API.call('approveUser', { email: u.email, setuju: true, role, paket: $('#rv-pk', s).value, kuota_proyek: $('#rv-kq', s).value, paket_berakhir: $('#rv-exp', s).value });
         s.remove(); UI.toast('Akun ' + u.email + ' disetujui', 'ok'); pengguna();
       };
       $('#rv-no', s).onclick = async () => {
@@ -420,28 +424,27 @@ const Admin = (() => {
 
     function edit(u) {
       const baru = !u;
-      u = u || { role: 'enumerator', aktif: true, faskes_ids: [] };
-      const sel = new Set(u.faskes_ids || []);
+      u = u || { role: 'koordinator', aktif: true, paket: 'mandiri' };
       const s = UI.sheet(`<div class="field"><label>Email</label><input class="inp" type="email" id="ue-e" value="${esc(u.email || '')}" ${baru ? '' : 'disabled'}></div>
         <div class="field"><label>Nama</label><input class="inp" id="ue-n" value="${esc(u.nama || '')}"></div>
-        <div class="field"><label>Nomor HP</label><input class="inp" id="ue-t" value="${esc(u.telepon || '')}"></div>
-        ${baru ? `<div class="field"><label>Password sementara</label><div class="row" style="gap:6px"><input class="inp grow" id="ue-p" value="${genPw()}"><button class="btn sm line" id="ue-gen">Acak</button></div><div class="help">Berikan ke petugas; ia wajib menggantinya saat login pertama.</div></div>` : ''}
-        <div class="field"><label>Peran</label><select class="inp" id="ue-r">${Object.keys(Core.ROLES).map(r => `<option value="${r}" ${u.role === r ? 'selected' : ''}>${Core.ROLES[r]}</option>`).join('')}</select></div>
-        ${fkPicker(sel)}
+        <div class="row" style="gap:8px"><div class="field grow"><label>Instansi</label><input class="inp" id="ue-i" value="${esc(u.instansi || '')}"></div><div class="field grow"><label>Nomor HP</label><input class="inp" id="ue-t" value="${esc(u.telepon || '')}"></div></div>
+        ${baru ? `<div class="field"><label>Password sementara</label><div class="row" style="gap:6px"><input class="inp grow" id="ue-p" value="${genPw()}"><button class="btn sm line" id="ue-gen">Acak</button></div><div class="help">Wajib diganti saat login pertama.</div></div>` : ''}
+        ${roleSel('ue-r', u.role)}${paketFields(u, 'ue')}
         ${baru ? '' : `<label class="switch"><span>Akun aktif</span><input type="checkbox" id="ue-on" ${truthy(u.aktif) && u.status !== 'ditolak' ? 'checked' : ''}></label>`}
         <div class="row mt">${baru ? '' : `<button class="btn danger" id="ue-del" title="Hapus">${I('trash')}</button><button class="btn line" id="ue-rst">${I('lock')} Reset password</button>`}<button class="btn grow" id="ue-ok">Simpan</button></div>
-        ${!baru && u.disetujui_oleh ? `<p class="help">Disetujui oleh ${esc(u.disetujui_oleh)}</p>` : ''}`, { title: baru ? 'Tambah pengguna langsung' : 'Edit pengguna' });
-      bindFk(s, sel);
+        ${!baru && u.disetujui_oleh ? `<p class="help">Disetujui oleh ${esc(u.disetujui_oleh)}</p>` : ''}`, { title: baru ? 'Tambah akun langsung' : 'Edit akun' });
+      bindPaket(s, 'ue');
       const g = $('#ue-gen', s); if (g) g.onclick = () => $('#ue-p', s).value = genPw();
       $('#ue-ok', s).onclick = async () => {
-        const row = { email: u.email || $('#ue-e', s).value.trim(), nama: $('#ue-n', s).value, telepon: $('#ue-t', s).value, role: $('#ue-r', s).value, faskes_ids: Array.from(sel) };
+        const row = { email: u.email || $('#ue-e', s).value.trim(), nama: $('#ue-n', s).value, instansi: $('#ue-i', s).value, telepon: $('#ue-t', s).value, role: $('#ue-r', s).value };
+        if (row.role === 'koordinator') Object.assign(row, { paket: $('#ue-pk', s).value, kuota_proyek: $('#ue-kq', s).value, paket_berakhir: $('#ue-exp', s).value });
         if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(row.email)) { UI.toast('Email tidak valid', 'bad'); return; }
         if (baru) { row.password = $('#ue-p', s).value; row.aktif = true; }
-        else { row.aktif = $('#ue-on', s).checked; if (row.aktif && u.status === 'ditolak') row.status = 'disetujui'; }
-        try { await API.call('save', { table: 'users', row }); } catch (e) { UI.toast(e.message, 'bad'); return; }
+        else row.aktif = $('#ue-on', s).checked;
+        try { await API.call('userSave', { row }); } catch (e) { UI.toast(e.message, 'bad'); return; }
         s.remove();
-        if (baru) { UI.sheet(`<p style="margin-top:0">Akun dibuat. Kirimkan data masuk berikut ke petugas:</p><code class="snip">Alamat: ${esc(App.base + '#/login')}\nEmail: ${esc(row.email)}\nPassword sementara: ${esc(row.password)}</code><button class="btn block mt" id="cp">${I('copy')} Salin</button>`, { title: 'Pengguna ditambahkan' }); $('#cp').onclick = () => UI.copy(`Alamat: ${App.base}#/login\nEmail: ${row.email}\nPassword sementara: ${row.password}`); }
-        else UI.toast('Pengguna tersimpan', 'ok');
+        if (baru) { UI.sheet(`<p style="margin-top:0">Akun dibuat. Kirimkan data masuk berikut:</p><code class="snip">Alamat: ${esc(App.base + '#/login')}\nEmail: ${esc(row.email)}\nPassword sementara: ${esc(row.password)}</code><button class="btn block mt" id="cp">${I('copy')} Salin</button>`, { title: 'Akun ditambahkan' }); $('#cp').onclick = () => UI.copy(`Alamat: ${App.base}#/login\nEmail: ${row.email}\nPassword sementara: ${row.password}`); }
+        else UI.toast('Akun tersimpan', 'ok');
         pengguna();
       };
       const r = $('#ue-rst', s); if (r) r.onclick = async () => {
@@ -452,8 +455,26 @@ const Admin = (() => {
         UI.sheet(`<p style="margin-top:0">Password sementara untuk <b>${esc(u.email)}</b> (wajib diganti saat login):</p><code class="snip" style="font-size:18px;text-align:center">${esc(pw)}</code><button class="btn block mt" id="cp">${I('copy')} Salin</button>`, { title: 'Password diatur ulang' });
         $('#cp').onclick = () => UI.copy(pw);
       };
-      const d = $('#ue-del', s); if (d) d.onclick = async () => { if (await UI.confirm('Hapus akun ' + u.email + '?', 'Hapus', true)) { await API.call('remove', { table: 'users', id: u.email }); s.remove(); pengguna(); } };
+      const d = $('#ue-del', s); if (d) d.onclick = async () => { if (await UI.confirm('Hapus akun ' + u.email + '? Keanggotaan proyeknya juga dihapus.', 'Hapus', true)) { await API.call('userRemove', { email: u.email }); s.remove(); pengguna(); } };
     }
+  }
+
+  /* ================= PESANAN PAKET (Super Admin) ================= */
+  async function pesanan() {
+    const list = await API.call('orders');
+    const ST = { baru: ['Baru', 'warn'], diproses: ['Diproses', ''], selesai: ['Selesai', 'ok'], batal: ['Batal', 'gray'] };
+    App.view(UI.topbar('Pesanan Paket') + `<div class="wrap narrow mt"><div class="list">${list.length ? list.map(o => `<div class="li" data-o="${o.id}"><div class="li-ico c3">${I('cart')}</div>
+      <div class="grow"><div class="li-t">${esc(o.instansi || o.nama)} — ${esc((Core.PAKET[o.paket] || {}).nama || o.paket)}</div><div class="li-s">${esc(o.nama)} · ${esc(o.email || '')} ${esc(o.telepon || '')} · ${fmt.dt(o.dibuat)}</div>${o.pesan ? `<div class="li-s" style="font-style:italic">"${esc(o.pesan)}"</div>` : ''}</div>
+      <span class="chip ${(ST[o.status] || ST.baru)[1]}">${(ST[o.status] || ST.baru)[0]}</span></div>`).join('') : UI.empty('Belum ada pesanan masuk.', 'cart')}</div></div>`);
+    $$('[data-o]').forEach(li => li.onclick = () => {
+      const o = list.find(x => x.id === li.dataset.o);
+      const wa = String(o.telepon || '').replace(/\D/g, '').replace(/^0/, '62');
+      const s = UI.sheet(`<div class="small"><b>${esc(o.nama)}</b> · ${esc(o.instansi || '')}<br>${esc(o.email || '')} · ${esc(o.telepon || '')}<br>Paket: <b>${esc((Core.PAKET[o.paket] || {}).nama)}</b>${o.pesan ? '<br><i>"' + esc(o.pesan) + '"</i>' : ''}</div>
+        <div class="field mt"><label>Status</label><select class="inp" id="o-st">${Object.keys(ST).map(k => `<option value="${k}" ${o.status === k ? 'selected' : ''}>${ST[k][0]}</option>`).join('')}</select></div>
+        <div class="field"><label>Catatan admin</label><textarea class="inp" id="o-cat" rows="2">${esc(o.catatan_admin || '')}</textarea></div>
+        <div class="row">${wa ? `<a class="btn line grow" target="_blank" rel="noopener" href="https://wa.me/${wa}?text=${encodeURIComponent('Halo ' + o.nama + ', terima kasih telah memesan paket ' + (Core.PAKET[o.paket] || {}).nama + ' Survey Master.')}">${I('wa')} WhatsApp</a>` : ''}${o.email ? `<a class="btn line grow" href="mailto:${esc(o.email)}?subject=${encodeURIComponent('Paket Survey Master')}">Email</a>` : ''}<button class="btn grow" id="o-ok">Simpan</button></div>`, { title: 'Pesanan' });
+      $('#o-ok', s).onclick = async () => { await API.call('orderSave', { id: o.id, status: $('#o-st', s).value, catatan_admin: $('#o-cat', s).value }); s.remove(); UI.toast('Tersimpan', 'ok'); pesanan(); };
+    });
   }
   function genPw() {
     const a = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz', n = '23456789';
@@ -517,7 +538,7 @@ const Admin = (() => {
       const code = `<iframe src="${url}" width="100%" height="${st.h}" style="border:0;border-radius:12px;max-width:1100px" loading="lazy" title="Hasil Survei Kepuasan Masyarakat"></iframe>`;
       App.view(UI.topbar('Embed Dashboard') + `<div class="wrap narrow mt"><div class="card">
         <div class="field"><label>Survei</label><select class="inp" id="e-f">${UI.opts(M().forms, st.form_id, 'id', 'judul')}</select></div>
-        <label class="switch"><span><b>Dashboard publik</b><br><span class="small muted">Hanya data agregat yang ditampilkan; data pribadi & saran tertulis tidak ikut.</span></span><input type="checkbox" id="e-pub" ${form.dashboard_publik ? 'checked' : ''} ${Session.is(...ADM) ? '' : 'disabled'}></label>
+        <label class="switch"><span><b>Dashboard publik</b><br><span class="small muted">Hanya data agregat yang ditampilkan; data pribadi & saran tertulis tidak ikut.</span></span><input type="checkbox" id="e-pub" ${form.dashboard_publik ? 'checked' : ''} ${Session.bisa('kelola') && (Master.data.paket || {}).dashboard_publik !== false && Master.data.project && Master.data.project.dashboard_publik ? '' : 'disabled'}></label>
         <div class="row"><div class="field grow"><label>Tampilkan fasilitas</label><select class="inp" id="e-fk">${UI.opts(Master.faskesForForm(form), st.fk, 'id', 'nama', 'Semua (bisa dipilih pengunjung)')}</select></div><div class="field" style="width:110px"><label>Tinggi (px)</label><input type="number" class="inp" id="e-h" value="${st.h}"></div></div></div>
         ${form.dashboard_publik ? `<div class="card"><h3>Kode embed (iframe)</h3><code class="snip">${esc(code)}</code><div class="row wrap mt"><button class="btn sm" id="e-copy">${I('copy')} Salin kode</button><button class="btn sm line" id="e-lcopy">${I('copy')} Salin tautan</button><a class="btn sm line" href="${esc(url)}" target="_blank">${I('eye')} Pratinjau</a></div>
           <p class="help">Tempel di WordPress (blok HTML khusus), Google Sites (Sematkan > Kode), atau situs resmi Pemda.</p></div>` : `<div class="card">${UI.empty('Aktifkan dashboard publik untuk mendapatkan kode embed.', 'lock')}</div>`}</div>`);
@@ -532,8 +553,7 @@ const Admin = (() => {
 
   /* ================= PENGATURAN ================= */
   async function pengaturan() {
-    await Master.load(true);
-    const S = Object.assign({}, M().settings);
+    const S = Object.assign({}, await API.call('settings'));
     const F = [['app_nama', 'Nama aplikasi'], ['instansi', 'Nama instansi (Dinas Kesehatan)'], ['alamat', 'Alamat'], ['kota', 'Kabupaten/Kota'], ['telepon', 'Telepon'], ['email', 'Email'], ['website', 'Website'], ['kepala_dinas', 'Nama Kepala Dinas'], ['nip_kepala_dinas', 'NIP Kepala Dinas']];
     App.view(UI.topbar('Pengaturan') + `<div class="wrap narrow mt">
       <div class="card"><h3>Identitas & kop laporan</h3>${F.map(f => `<div class="field"><label>${f[1]}</label><input class="inp" data-s="${f[0]}" value="${esc(S[f[0]] || '')}"></div>`).join('')}</div>
@@ -562,10 +582,10 @@ const Admin = (() => {
     $('#st-save').onclick = async () => {
       await API.call('saveSettings', { values: S });
       App.pubSettings = Object.assign({}, App.pubSettings, S);
-      await Master.load(true); UI.toast('Pengaturan tersimpan', 'ok');
+      App.pubSettings = Object.assign(App.pubSettings || {}, S); Theme.apply(S); Master.loaded = false; UI.toast("Pengaturan tersimpan", "ok");
     };
     const rs = $('#st-reset'); if (rs) rs.onclick = async () => { if (await UI.confirm('Kembalikan semua data demo ke kondisi awal?', 'Reset', true)) { Mock.reset(); await Store.clear('queue'); Master.loaded = false; location.reload(); } };
   }
 
-  return { forms, data, dashboard, laporan, periode, faskes, pengguna, bagikan, embed, pengaturan };
+  return { forms, data, dashboard, laporan, periode, faskes, pengguna, pesanan, bagikan, embed, pengaturan };
 })();

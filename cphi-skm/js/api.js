@@ -8,12 +8,17 @@ const Session = {
   clear() { localStorage.removeItem('skm_token'); localStorage.removeItem('skm_user'); },
   role() { return this.user ? this.user.role : null; },
   is(...roles) { return !!this.user && roles.includes(this.user.role); },
+  /* Proyek aktif & peran dalam proyek */
+  get proj() { return localStorage.getItem('skm_proj') || ''; },
+  setProj(id) { if (id) localStorage.setItem('skm_proj', id); else localStorage.removeItem('skm_proj'); Master.loaded = false; Master.pid = ''; },
+  peran() { return Master.data.myRole || null; },
+  bisa(aksi) { return Core.bisa(this.peran(), aksi); },
   expire() { this.clear(); UI.toast('Sesi berakhir, silakan masuk kembali', 'bad'); location.hash = '#/login'; }
 };
 
 const API = {
   async call(action, payload = {}) {
-    const body = Object.assign({ action, token: Session.token }, payload);
+    const body = Object.assign({ action, token: Session.token }, Session.proj ? { project_id: Session.proj } : {}, payload);
     if (DEMO) {
       await new Promise(r => setTimeout(r, 120));
       try { return Mock.handle(JSON.parse(JSON.stringify(body))); }
@@ -46,21 +51,25 @@ const API = {
 
 /* ---------- Cache data master (untuk offline) ---------- */
 const Master = {
-  data: { faskes: [], units: [], forms: [], periods: [], settings: {}, users: [] },
-  loaded: false,
+  data: { faskes: [], units: [], forms: [], periods: [], settings: {}, users: [], members: [], tasks: [], invites: [], project: null, myRole: null, paket: null },
+  loaded: false, pid: '',
   async load(force) {
-    if (this.loaded && !force) return this.data;
+    const pid = Session.proj;
+    if (!pid) throw Object.assign(new Error('Pilih proyek terlebih dahulu'), { noProject: true });
+    if (this.loaded && !force && this.pid === pid) return this.data;
+    const ck = 'master_' + (Session.user && Session.user.email) + '_' + pid;
     try {
-      const d = await API.call('bootstrap');
+      const d = await API.call('bootstrap', { project_id: pid });
       d.settings = toObj(d.settings);
       this.data = Object.assign({ users: [] }, d);
-      await Store.put('cache', this.data, 'master_' + (Session.user && Session.user.email));
+      await Store.put('cache', this.data, ck);
     } catch (e) {
-      const c = await Store.get('cache', 'master_' + (Session.user && Session.user.email));
+      if (/akses|tidak ditemukan/i.test(e.message)) { Session.setProj(''); throw Object.assign(e, { noProject: true }); }
+      const c = await Store.get('cache', ck);
       if (c) { this.data = c; UI.toast('Mode offline: memakai data tersimpan'); }
       else throw e;
     }
-    this.loaded = true;
+    this.loaded = true; this.pid = pid;
     Theme.apply(this.data.settings);
     return this.data;
   },
@@ -73,7 +82,7 @@ const Master = {
   myFaskes() {
     const u = Session.user; const ids = (u && u.faskes_ids) || [];
     const list = this.data.faskes.filter(f => f.aktif !== false && f.aktif !== 'FALSE');
-    return ids.length && !Session.is('superadmin', 'koordinator') ? list.filter(f => ids.includes(f.id)) : list;
+    return ids.length && Session.peran() !== 'pemilik' ? list.filter(f => ids.includes(f.id)) : list;
   },
   faskesForForm(form) {
     let list = this.myFaskes();
@@ -116,7 +125,8 @@ const Sync = {
     if (!items.length) { if (manual) UI.toast('Tidak ada data dalam antrean'); return; }
     this.busy = true;
     try {
-      const batch = items.slice(0, 25).map(({ status_kirim, error, ...rest }) => rest);
+      const N = Session.token ? 25 : 3; // kiosk/responden tanpa login: kiriman kecil (batas server)
+      const batch = items.slice(0, N).map(({ status_kirim, error, ...rest }) => rest);
       const res = await API.call('submit', { items: batch });
       for (const id of res.ok.concat(res.dupe)) await Store.del('queue', id);
       for (const id of Object.keys(res.err || {})) {
@@ -124,7 +134,7 @@ const Sync = {
         if (it) { it.status_kirim = 'gagal'; it.error = res.err[id]; await Store.put('queue', it); }
       }
       if (manual || res.ok.length) UI.toast(res.ok.length + ' data terkirim' + (Object.keys(res.err).length ? ', ' + Object.keys(res.err).length + ' gagal' : ''), Object.keys(res.err).length ? 'bad' : 'ok');
-      if (items.length > 25 && res.ok.length) { this.busy = false; return this.push(manual); }
+      if (items.length > N && res.ok.length) { this.busy = false; return this.push(manual); }
     } catch (e) {
       if (manual) UI.toast('Gagal sinkron: ' + e.message, 'bad');
     } finally {

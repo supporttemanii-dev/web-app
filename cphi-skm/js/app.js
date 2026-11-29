@@ -1,26 +1,24 @@
 /* app.js — router, beranda (menu kotak), login, pengisian survei, antrean offline, halaman publik */
-const ALL = ['superadmin', 'koordinator', 'datamanager', 'enumerator'];
-const ADM = ['superadmin', 'koordinator'];
-const ANL = ['superadmin', 'koordinator', 'datamanager'];
-
+/* Menu di dalam proyek — perm mengacu ke Core.PROJ_PERM; paket = fitur yang harus ada di paket proyek */
 const TILES = [
-  { id: 'isi', label: 'Isi Survei', ico: 'clip', c: 'c1', href: '#/isi', roles: ALL },
-  { id: 'antrean', label: 'Antrean Offline', ico: 'sync', c: 'c8', href: '#/antrean', roles: ALL, badge: true },
-  { id: 'kiosk', label: 'Mode Kiosk', ico: 'tablet', c: 'c5', href: '#/kiosk-setup', roles: ALL },
-  { id: 'dash', label: 'Dashboard', ico: 'pie', c: 'c2', href: '#/dashboard', roles: ANL },
-  { id: 'lap', label: 'Laporan SKM', ico: 'doc', c: 'c3', href: '#/laporan', roles: ANL },
-  { id: 'data', label: 'Data Respons', ico: 'table', c: 'c6', href: '#/data', roles: ANL },
-  { id: 'impor', label: 'Impor Data', ico: 'upl', c: 'c7', href: '#/impor', roles: ANL },
-  { id: 'forms', label: 'Form Builder', ico: 'build', c: 'c4', href: '#/forms', roles: ADM },
-  { id: 'std', label: 'Instrumen Standar', ico: 'star', c: 'c7', href: '#/forms/new?tpl=standar', roles: ADM },
-  { id: 'share', label: 'QR & Tautan', ico: 'qr', c: 'c9', href: '#/bagikan', roles: ADM },
-  { id: 'embed', label: 'Embed Dashboard', ico: 'code', c: 'c2', href: '#/embed', roles: ADM },
-  { id: 'periode', label: 'Periode Survei', ico: 'cal', c: 'c10', href: '#/periode', roles: ADM },
-  { id: 'faskes', label: 'Faskes & Unit', ico: 'hosp', c: 'c6', href: '#/faskes', roles: ADM },
-  { id: 'users', label: 'Pengguna', ico: 'users', c: 'c5', href: '#/pengguna', roles: ['superadmin'], pend: true },
-  { id: 'set', label: 'Pengaturan', ico: 'gear', c: 'c9', href: '#/pengaturan', roles: ['superadmin'] },
-  { id: 'help', label: 'Bantuan', ico: 'help', c: 'c8', href: '#/bantuan', roles: ALL }
+  { id: 'isi', label: 'Isi Survei', ico: 'clip', c: 'c1', href: '#/isi', perm: 'isi' },
+  { id: 'antrean', label: 'Antrean Offline', ico: 'sync', c: 'c8', href: '#/antrean', perm: 'isi', badge: true },
+  { id: 'kiosk', label: 'Mode Kiosk', ico: 'tablet', c: 'c5', href: '#/kiosk-setup', perm: 'isi' },
+  { id: 'tugas', label: 'Tugas Tim', ico: 'kanban', c: 'c3', href: '#/tugas', perm: 'lihat' },
+  { id: 'dash', label: 'Dashboard', ico: 'pie', c: 'c2', href: '#/dashboard', perm: 'agregat' },
+  { id: 'lap', label: 'Laporan SKM', ico: 'doc', c: 'c3', href: '#/laporan', perm: 'agregat' },
+  { id: 'data', label: 'Data Respons', ico: 'table', c: 'c6', href: '#/data', perm: 'data' },
+  { id: 'impor', label: 'Impor Data', ico: 'upl', c: 'c7', href: '#/impor', perm: 'edit_data', paket: 'impor' },
+  { id: 'forms', label: 'Form Builder', ico: 'build', c: 'c4', href: '#/forms', perm: 'kelola' },
+  { id: 'std', label: 'Instrumen Standar', ico: 'star', c: 'c7', href: '#/forms/new?tpl=standar', perm: 'kelola' },
+  { id: 'anggota', label: 'Anggota', ico: 'team', c: 'c5', href: '#/anggota', perm: 'lihat' },
+  { id: 'share', label: 'QR & Tautan', ico: 'qr', c: 'c9', href: '#/bagikan', perm: 'kelola' },
+  { id: 'embed', label: 'Embed Dashboard', ico: 'code', c: 'c2', href: '#/embed', perm: 'kelola', paket: 'dashboard_publik' },
+  { id: 'periode', label: 'Periode Survei', ico: 'cal', c: 'c10', href: '#/periode', perm: 'kelola' },
+  { id: 'faskes', label: 'Faskes & Unit', ico: 'hosp', c: 'c6', href: '#/faskes', perm: 'kelola' },
+  { id: 'help', label: 'Bantuan', ico: 'help', c: 'c8', href: '#/bantuan', perm: 'lihat' }
 ];
+const SA_ROUTES = { pengguna: 1, pesanan: 1, pengaturan: 1 };
 
 const App = {
   base: location.origin + location.pathname.replace(/index\.html$/, ''),
@@ -53,22 +51,32 @@ const App = {
     document.body.classList.remove('kiosk', 'respond');
     const { parts, q } = this.parse();
     const r = parts[0] || '';
-    const pub = { f: 1, kiosk: 1, pd: 1, login: 1, daftar: 1 };
-    if (!Session.user && !pub[r]) { return Views.landing(); }
+    const pub = { f: 1, kiosk: 1, pd: 1, login: 1, daftar: 1, paket: 1, undangan: 1 };
+    if (!Session.user && !pub[r]) { return WS.landing(); }
     if (Session.user && Session.user.harus_ganti && r !== 'ganti-password') { location.hash = '#/ganti-password'; return; }
     const map = {
       '': Views.home, login: Views.login, daftar: Views.daftar, 'ganti-password': Views.gantiPassword, isi: Views.isi, f: Views.respond, kiosk: Views.kiosk, 'kiosk-setup': Views.kioskSetup,
       antrean: Views.antrean, profil: Views.profil, pd: Views.publicDash, bantuan: Views.bantuan,
+      paket: WS.paket, undangan: WS.undangan, p: WS.proyek, tugas: WS.tugas, anggota: WS.anggota, pesanan: Admin.pesanan,
       forms: Admin.forms, data: Admin.data, dashboard: Admin.dashboard, laporan: Admin.laporan, periode: Admin.periode,
       faskes: Admin.faskes, pengguna: Admin.pengguna, bagikan: Admin.bagikan, embed: Admin.embed, pengaturan: Admin.pengaturan, impor: Importer.view
     };
+    if (SA_ROUTES[r] && !Session.is('superadmin')) { UI.toast('Menu khusus Super Admin', 'bad'); location.hash = '#/'; return; }
     const tile = TILES.find(t => t.href.replace('#/', '').split(/[/?]/)[0] === r);
-    if (tile && Session.user && !tile.roles.includes(Session.role())) { UI.toast('Menu ini tidak tersedia untuk peran Anda', 'bad'); location.hash = '#/'; return; }
     const fn = map[r];
     if (!fn) { location.hash = '#/'; return; }
     window.scrollTo(0, 0);
-    try { await fn.call(Views, parts, q); }
-    catch (e) { console.error(e); this.view(UI.topbar('Terjadi kesalahan') + `<div class="wrap mt"><div class="card">${UI.empty(e.message, 'x')}<button class="btn block" onclick="App.route()">Coba lagi</button></div></div>`); }
+    try {
+      if (tile && r !== 'antrean') {
+        await Master.load();
+        const pk = Master.data.paket || {};
+        if (!Session.bisa(tile.perm) || (tile.paket && !pk[tile.paket])) { UI.toast(tile.paket && !pk[tile.paket] ? 'Fitur ini tidak tersedia pada paket ' + pk.nama : 'Menu ini tidak tersedia untuk peran Anda di proyek ini', 'bad'); location.hash = '#/p/' + Session.proj; return; }
+      }
+      await fn.call(Views, parts, q);
+    }
+    catch (e) {
+      if (e.noProject) { UI.toast(e.message); location.hash = '#/'; return; }
+      console.error(e); this.view(UI.topbar('Terjadi kesalahan') + `<div class="wrap mt"><div class="card">${UI.empty(e.message, 'x')}<button class="btn block" onclick="App.route()">Coba lagi</button></div></div>`); }
   },
 
   view(html, nav = true) {
@@ -78,43 +86,21 @@ const App = {
 
   bnav() {
     const r = this.parse().parts[0] || '';
-    const dashHref = Session.is(...ANL) ? '#/dashboard' : '#/bantuan';
     const it = (href, ico, lbl, key) => `<a href="${href}" class="${r === key ? 'on' : ''}">${I(ico)}<span>${lbl}</span></a>`;
-    return `<nav class="bnav">${it('#/', 'home', 'Beranda', '')}${Session.is(...ANL) ? it(dashHref, 'pie', 'Dashboard', 'dashboard') : it(dashHref, 'help', 'Bantuan', 'bantuan')}
-      <a href="#/isi" class="fab"><span class="fab-in">${I('plus')}</span><span>Survei</span></a>
+    const pj = Session.proj;
+    const isi = pj && Master.loaded && Session.bisa('isi');
+    return `<nav class="bnav">${it('#/', 'folder', 'Proyek', '')}${pj ? it('#/p/' + pj, 'home', 'Beranda', 'p') : it('#/bantuan', 'help', 'Bantuan', 'bantuan')}
+      ${isi ? `<a href="#/isi" class="fab"><span class="fab-in">${I('plus')}</span><span>Survei</span></a>` : pj && Master.loaded && Session.bisa('lihat') ? `<a href="#/tugas" class="fab"><span class="fab-in">${I('kanban')}</span><span>Tugas</span></a>` : `<a href="#/" class="fab"><span class="fab-in">${I('folder')}</span><span>Proyek</span></a>`}
       <a href="#/antrean" class="${r === 'antrean' ? 'on' : ''}">${I('sync')}<span>Sinkron</span><span class="badge hidden" data-qbadge></span></a>
       ${it('#/profil', 'user', 'Profil', 'profil')}</nav>`;
   }
 };
 
 const Views = {
-  /* ---------- Halaman depan (belum login) ---------- */
-  async landing() {
-    const s = App.pubSettings || {};
-    App.view(`<div class="landing-hero"><div class="wrap">${UI.logo(s)}${UI.appName(s)}<p>Survei Kepuasan Masyarakat Layanan Kesehatan<br>${esc(s.instansi || '')}</p></div></div>
-      <div class="wrap narrow"><div class="landing-cards">
-        <button class="lc" id="l-isi"><div class="t-ico c1">${I('clip')}</div><div><h3>Isi Survei</h3><p>Berikan penilaian atas layanan yang Anda terima</p></div></button>
-        <button class="lc" onclick="location.hash='#/login'"><div class="t-ico c2">${I('lock')}</div><div><h3>Masuk / Daftar Petugas</h3><p>Admin, koordinator, data manager & enumerator</p></div></button>
-        <button class="lc" id="l-dash"><div class="t-ico c3">${I('pie')}</div><div><h3>Hasil Survei</h3><p>Lihat Indeks Kepuasan Masyarakat terbaru</p></div></button>
-      </div>
-      ${s.logo_mitra ? `<p class="center small muted mt2" style="margin-bottom:8px">Didukung oleh</p>${UI.mitra(s)}` : ''}
-      <p class="center small muted mt2">Data responden dilindungi sesuai UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi.</p></div>`, false);
-    const pick = async (kind) => {
-      let list = [];
-      try { list = await API.call('publicForms'); } catch (e) { UI.toast(e.message, 'bad'); return; }
-      list = list.filter(f => f[kind]);
-      if (!list.length) { UI.toast(kind === 'responden' ? 'Belum ada survei yang dibuka' : 'Belum ada dashboard publik'); return; }
-      if (list.length === 1) { location.hash = (kind === 'responden' ? '#/f/' : '#/pd/') + list[0].id; return; }
-      const sh = UI.sheet(`<div class="list">${list.map(f => `<div class="li" data-id="${f.id}"><div class="li-ico c1">${I(kind === 'responden' ? 'clip' : 'pie')}</div><div class="grow li-t">${esc(f.judul)}</div>${I('chev', 'chev')}</div>`).join('')}</div>`, { title: 'Pilih survei' });
-      $$('[data-id]', sh).forEach(x => x.onclick = () => { sh.remove(); location.hash = (kind === 'responden' ? '#/f/' : '#/pd/') + x.dataset.id; });
-    };
-    $('#l-isi').onclick = () => pick('responden');
-    $('#l-dash').onclick = () => pick('dashboard');
-  },
-
   /* ---------- Login (email + password) ---------- */
-  async login() {
-    if (Session.user) { location.hash = '#/'; return; }
+  async login(parts, q) {
+    q = q || {};
+    if (Session.user) { location.hash = q.inv ? '#/undangan/' + q.inv : '#/'; return; }
     const s = App.pubSettings || {};
     App.view(`<div class="landing-hero" style="padding-bottom:70px"><div class="wrap">${UI.logo(s)}<h1>Masuk Petugas</h1><p>${esc(s.app_nama || '')}</p></div></div>
       <div class="wrap narrow"><form class="card" style="margin-top:-46px" id="l-form" autocomplete="on">
@@ -122,7 +108,7 @@ const Views = {
         <div class="field"><label>Password</label><div class="row" style="gap:6px"><input class="inp grow" type="password" id="l-pw" autocomplete="current-password" required><button type="button" class="ibtn" id="l-eye" style="border:1.5px solid var(--line)">${I('eye')}</button></div></div>
         <div class="err hidden" id="l-err"></div>
         <button class="btn lg block" type="submit" id="l-go">${I('lock')} Masuk</button>
-        <p class="center small muted mt">Belum punya akun? <a href="#/daftar"><b>Daftar akun petugas</b></a></p>
+        <p class="center small muted mt">Belum punya akun? <a href="#/daftar${q.inv ? '?inv=' + encodeURIComponent(q.inv) : ''}"><b>Daftar</b></a></p>
         ${DEMO ? `<div class="mt" style="border-top:1px dashed var(--line);padding-top:12px"><p class="small muted" style="margin:0 0 8px">Mode demo — semua akun memakai password <code>demo1234</code>. Ketuk untuk mengisi:</p><div class="row wrap" id="demo-users"></div></div>` : ''}
         <button type="button" class="btn line block mt" onclick="location.hash='#/'">${I('back')} Kembali</button></form>${UI.mitra(s, 'flat mt')}</div>`, false);
     $('#l-eye').onclick = () => { const p = $('#l-pw'); p.type = p.type === 'password' ? 'text' : 'password'; };
@@ -131,40 +117,50 @@ const Views = {
       const err = $('#l-err'), btn = $('#l-go');
       err.classList.add('hidden'); btn.disabled = true; btn.textContent = 'Memeriksa…';
       try {
-        const r = await API.call('login', { email: $('#l-email').value.trim(), password: $('#l-pw').value });
-        Session.set(r.token, r.user); Master.loaded = false;
+        const r = await API.call('login', { email: $('#l-email').value.trim(), password: $('#l-pw').value, invite: q.inv || undefined });
+        Session.set(r.token, r.user); Session.setProj('');
+        if (r.joined) Session.setProj(r.joined.project_id);
+        if (r.inviteError) UI.toast('Undangan: ' + r.inviteError, 'bad');
         if (r.user.harus_ganti) { UI.toast('Silakan ganti password Anda terlebih dahulu'); location.hash = '#/ganti-password'; return; }
-        UI.toast('Selamat datang, ' + (r.user.nama || r.user.email), 'ok'); location.hash = '#/';
+        UI.toast('Selamat datang, ' + (r.user.nama || r.user.email), 'ok'); location.hash = r.joined ? '#/p/' + r.joined.project_id : '#/';
       } catch (e) { err.textContent = e.message; err.classList.remove('hidden'); btn.disabled = false; btn.innerHTML = I('lock') + ' Masuk'; }
     };
     if (DEMO) {
       const users = await API.call('demoUsers');
-      $('#demo-users').innerHTML = users.map(u => `<button type="button" class="chip" style="border:0;cursor:pointer" data-e="${esc(u.email)}">${esc(Core.ROLES[u.role])}</button>`).join('');
+      const lbl = { 'superadmin@demo.id': 'Super Admin', 'koordinator@demo.id': 'Koordinator', 'datamanager@demo.id': 'Data Manager', 'enumerator@demo.id': 'Enumerator', 'kadinkes@demo.id': 'Pengamat' };
+      $('#demo-users').innerHTML = users.map(u => `<button type="button" class="chip" style="border:0;cursor:pointer" data-e="${esc(u.email)}">${esc(lbl[u.email] || u.nama)}</button>`).join('');
       $$('[data-e]').forEach(x => x.onclick = () => { $('#l-email').value = x.dataset.e; $('#l-pw').value = 'demo1234'; });
     }
   },
 
-  /* ---------- Pendaftaran akun petugas ---------- */
-  async daftar() {
+  /* ---------- Pendaftaran akun ---------- */
+  async daftar(parts, q) {
+    q = q || {};
     if (Session.user) { location.hash = '#/'; return; }
     const s = App.pubSettings || {};
-    let fk = [];
-    try { fk = (await API.call('publicFaskes')) || []; } catch (e) { }
-    App.view(`<div class="landing-hero" style="padding-bottom:70px"><div class="wrap">${UI.logo(s)}<h1>Daftar Akun Petugas</h1><p>Akun aktif setelah disetujui Super Admin</p></div></div>
+    let inv = null;
+    if (q.inv) { try { inv = await API.call('inviteInfo', { token: q.inv }); } catch (e) { UI.toast(e.message, 'bad'); } }
+    const pkSel = Core.PAKET[q.paket] ? q.paket : 'uji_coba';
+    App.view(`<div class="landing-hero" style="padding-bottom:70px"><div class="wrap">${UI.logo(s)}<h1>${inv ? 'Daftar & Bergabung' : 'Daftar Akun'}</h1><p>${inv ? 'Proyek: ' + esc(inv.project.nama) : 'Project Koordinator aktif setelah disetujui admin'}</p></div></div>
       <div class="wrap narrow"><form class="card" style="margin-top:-46px" id="d-form" autocomplete="on">
+        ${inv ? `<div class="card small" style="background:var(--pri-soft);box-shadow:none;margin-bottom:12px">Anda diundang sebagai <b>${esc(Core.PROJ_ROLES[inv.peran])}</b>. Akun langsung aktif setelah mendaftar.</div>` : `
+        <div class="field"><label>Jenis akun</label><div class="acc-type" id="d-type">
+          <button type="button" data-r="koordinator" class="on">${I('brief')}<b>Project Koordinator</b><span>Membuat & mengelola proyek survei sendiri</span></button>
+          <button type="button" data-r="pengguna">${I('user')}<b>Anggota Tim</b><span>Bergabung ke proyek orang lain (perlu undangan)</span></button></div></div>
+        <div class="field" id="d-pkf"><label>Paket</label><select class="inp" id="d-pk">${PAKET_URUT.map(k => `<option value="${k}" ${k === pkSel ? 'selected' : ''}>${esc(Core.PAKET[k].nama)} — ${hargaPaket(Core.PAKET[k])}</option>`).join('')}</select><div class="help">Selain Uji Coba, admin akan menghubungi Anda untuk aktivasi & pembayaran. <a href="#/paket/${pkSel}">Lihat detail paket</a></div></div>`}
         <div class="field"><label>Nama lengkap *</label><input class="inp" id="d-nama" autocomplete="name" required></div>
-        <div class="field"><label>Email *</label><input class="inp" type="email" id="d-email" autocomplete="email" required></div>
+        <div class="field"><label>Email *</label><input class="inp" type="email" id="d-email" autocomplete="email" required value="${esc(q.email || '')}" ${q.email ? 'readonly' : ''}></div>
+        <div class="field" id="d-inf"><label>Instansi / fasilitas</label><input class="inp" id="d-ins" placeholder="mis. Puskesmas Kota Maju"></div>
         <div class="field"><label>Nomor HP / WhatsApp</label><input class="inp" type="tel" id="d-tel" autocomplete="tel"></div>
         <div class="field"><label>Password *</label><input class="inp" type="password" id="d-pw" autocomplete="new-password" required minlength="8"><div class="help">Minimal 8 karakter, kombinasi huruf dan angka.</div></div>
         <div class="field"><label>Ulangi password *</label><input class="inp" type="password" id="d-pw2" autocomplete="new-password" required></div>
-        <div class="field"><label>Peran yang diajukan</label><select class="inp" id="d-role">${Core.ROLE_DAFTAR.map(r => `<option value="${r}">${Core.ROLES[r]}</option>`).join('')}</select></div>
-        ${fk.length ? `<div class="field"><label>Fasilitas tempat bertugas</label><div class="help" style="margin:-2px 0 6px">Boleh lebih dari satu. Super Admin dapat menyesuaikan.</div>${fk.map(f => `<label class="opt multi" data-f="${esc(f.id)}"><span class="dot"></span><span>${esc(f.nama)}</span></label>`).join('')}</div>` : ''}
-        <div class="field"><label>Keterangan (jabatan / unit kerja)</label><textarea class="inp" id="d-cat" rows="2" placeholder="mis. Perawat Poli Umum, petugas mutu"></textarea></div>
+        ${inv ? '' : `<div class="field"><label>Keterangan</label><textarea class="inp" id="d-cat" rows="2" placeholder="mis. rencana survei, jumlah unit layanan"></textarea></div>`}
+        <input type="text" id="d-web" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" class="hp">
         <div class="err hidden" id="d-err"></div>
-        <button class="btn lg block" type="submit" id="d-go">${I('user')} Kirim pendaftaran</button>
-        <p class="center small muted mt">Sudah punya akun? <a href="#/login"><b>Masuk</b></a></p></form></div>`, false);
-    const sel = new Set();
-    $$('[data-f]').forEach(o => o.onclick = e => { e.preventDefault(); const id = o.dataset.f; sel.has(id) ? sel.delete(id) : sel.add(id); o.classList.toggle('on'); });
+        <button class="btn lg block" type="submit" id="d-go">${I('user')} ${inv ? 'Daftar & bergabung' : 'Kirim pendaftaran'}</button>
+        <p class="center small muted mt">Sudah punya akun? <a href="#/login${q.inv ? '?inv=' + encodeURIComponent(q.inv) : ''}"><b>Masuk</b></a></p></form></div>`, false);
+    let role = 'koordinator';
+    $$('#d-type button').forEach(b => b.onclick = () => { role = b.dataset.r; $$('#d-type button').forEach(x => x.classList.toggle('on', x === b)); $('#d-pkf').classList.toggle('hidden', role !== 'koordinator'); if (role === 'pengguna') UI.toast('Tip: minta Koordinator mengirim tautan undangan agar akun langsung aktif'); });
     $('#d-form').onsubmit = async ev => {
       ev.preventDefault();
       const err = $('#d-err'), btn = $('#d-go');
@@ -174,9 +170,15 @@ const Views = {
       if (pw !== $('#d-pw2').value) return show('Ulangi password tidak sama');
       if (pw.length < 8 || !/[A-Za-z]/.test(pw) || !/[0-9]/.test(pw)) return show('Password minimal 8 karakter dan mengandung huruf serta angka');
       btn.disabled = true; btn.textContent = 'Mengirim…';
+      const email = $('#d-email').value.trim();
       try {
-        await API.call('register', { nama: $('#d-nama').value, email: $('#d-email').value, telepon: $('#d-tel').value, password: pw, role: $('#d-role').value, faskes_ids: Array.from(sel), catatan: $('#d-cat').value });
-        $('#d-form').innerHTML = `<div class="thanks" style="padding:24px 8px"><div class="big">📨</div><h2>Pendaftaran terkirim</h2><p class="muted">Akun <b>${esc($('#d-email') ? $('#d-email').value : '')}</b> sedang menunggu persetujuan Super Admin. Silakan coba masuk setelah disetujui.</p><a class="btn lg mt" href="#/login">Ke halaman masuk</a></div>`;
+        const r = await API.call('register', { nama: $('#d-nama').value, email, telepon: $('#d-tel').value, instansi: $('#d-ins').value, password: pw, role: inv ? 'pengguna' : role, paket: $('#d-pk') ? $('#d-pk').value : '', catatan: $('#d-cat') ? $('#d-cat').value : '', invite: q.inv || undefined, website: $('#d-web').value });
+        if (r.status === 'disetujui') {
+          const l = await API.call('login', { email, password: pw });
+          Session.set(l.token, l.user); Session.setProj(r.project_id);
+          UI.toast('Selamat datang! Anda telah bergabung ke proyek', 'ok'); location.hash = '#/p/' + r.project_id; return;
+        }
+        $('#d-form').innerHTML = `<div class="thanks" style="padding:24px 8px"><div class="big">${I('check')}</div><h2>Pendaftaran terkirim</h2><p class="muted">Akun <b>${esc(email)}</b> menunggu persetujuan admin. ${role === 'koordinator' ? 'Untuk paket berbayar, tim kami akan menghubungi Anda.' : 'Agar langsung aktif, minta Koordinator proyek mengirim tautan undangan.'}</p><a class="btn lg mt" href="#/login">Ke halaman masuk</a><a class="btn line mt" target="_blank" rel="noopener" href="${esc(KONTAK())}">Hubungi kami</a></div>`;
       } catch (e) { show(e.message); btn.disabled = false; btn.innerHTML = I('user') + ' Kirim pendaftaran'; }
     };
   },
@@ -197,48 +199,15 @@ const Views = {
       const err = $('#g-err'); const show = m => { err.textContent = m; err.classList.remove('hidden'); };
       if ($('#g-new').value !== $('#g-new2').value) return show('Ulangi password tidak sama');
       try {
-        await API.call('gantiPassword', { lama: $('#g-old').value, baru: $('#g-new').value });
-        const u = Session.user; u.harus_ganti = false; Session.set(Session.token, u);
+        const r = await API.call('gantiPassword', { lama: $('#g-old').value, baru: $('#g-new').value });
+        const u = Session.user; u.harus_ganti = false; Session.set(r.token || Session.token, u);
         UI.toast('Password berhasil diganti', 'ok'); location.hash = '#/';
       } catch (e) { show(e.message); }
     };
   },
 
-  /* ---------- Beranda (super-app) ---------- */
-  async home() {
-    const u = Session.user;
-    App.view(`<div class="hero"><div class="wrap"><div class="hero-top">${UI.logo(App.pubSettings)}<div class="grow"><div class="hello">Halo, selamat bertugas 👋</div><div class="name">${esc(u.nama || u.email)}</div></div>
-      <a href="#/profil" class="avatar">${u.foto ? `<img src="${esc(u.foto)}">` : esc((u.nama || u.email)[0].toUpperCase())}</a></div></div></div>
-      <div class="wrap"><div class="wallet" id="h-wallet">${UI.loader()}</div>
-      <div class="sec-title"><h3>Menu</h3><span class="chip">${esc(Core.ROLES[u.role])}</span></div>
-      <div class="tiles">${TILES.filter(t => t.roles.includes(u.role)).map(t => `<a class="tile" href="${t.href}"><div class="t-ico ${t.c}">${I(t.ico)}</div><div class="t-lbl">${t.label}</div>${t.badge ? '<span class="badge hidden" data-qbadge></span>' : ''}${t.pend ? '<span class="badge hidden" data-pend></span>' : ''}</a>`).join('')}</div>
-      <div class="sec-title"><h3>Pintasan</h3></div>
-      <div class="promo">
-        <div class="p-card" style="background:linear-gradient(135deg,var(--pri),var(--pri-2))" onclick="location.hash='#/isi'"><h4>Mulai survei</h4><p>Wawancarai responden, tetap bisa saat offline.</p>${I('clip', 'bgico')}</div>
-        ${Session.is(...ANL) ? `<div class="p-card" style="background:linear-gradient(135deg,#1d4ed8,#38bdf8)" onclick="location.hash='#/laporan'"><h4>Laporan otomatis</h4><p>Bab I–V lengkap dengan kop & tanda tangan, ekspor PDF/Word/Excel.</p>${I('doc', 'bgico')}</div>` : ''}
-        ${Session.is(...ADM) ? `<div class="p-card" style="background:linear-gradient(135deg,#be185d,#f472b6)" onclick="location.hash='#/bagikan'"><h4>Sebar QR code</h4><p>Cetak poster QR untuk ruang tunggu atau kirim via WhatsApp.</p>${I('qr', 'bgico')}</div>` : ''}
-        <div class="p-card" style="background:linear-gradient(135deg,#6d28d9,#a78bfa)" onclick="location.hash='#/kiosk-setup'"><h4>Mode kiosk</h4><p>Tablet di ruang tunggu, kembali otomatis setelah selesai.</p>${I('tablet', 'bgico')}</div>
-      </div><div style="height:12px"></div></div>`);
-    try {
-      const M = await Master.load();
-      const aktif = M.forms.filter(f => f.status === 'aktif');
-      const q = await Sync.badge();
-      let ikmHtml = '';
-      if (Session.is(...ANL) && aktif[0]) {
-        try {
-          const agg = await API.call('aggregate', { form_id: aktif[0].id, filter: {} });
-          const r = Core.ikm(aktif[0], agg.all);
-          ikmHtml = `<div class="w-full">${UI.mutu(r.mutu)}<div class="grow"><b>IKM ${fmt.n(r.konversi, 2)}</b> · ${esc(r.kinerja)}<div class="small muted">${esc(aktif[0].judul)} · ${fmt.n(agg.total)} responden</div></div><a href="#/dashboard?form=${aktif[0].id}" class="btn sm ghost">Detail</a></div>`;
-        } catch (e) { }
-      }
-      const pend = (M.users || []).filter(u => u.status === 'menunggu').length;
-      $$('[data-pend]').forEach(b => { b.textContent = pend; b.classList.toggle('hidden', !pend); });
-      if (pend && Session.is('superadmin')) ikmHtml = `<div class="w-full"><span class="mutu" style="background:#f59e0b;font-size:15px">${pend}</span><div class="grow"><b>Pendaftaran menunggu persetujuan</b><div class="small muted">Tinjau dan tetapkan peran petugas baru</div></div><a href="#/pengguna" class="btn sm ghost">Tinjau</a></div>` + ikmHtml;
-      $('#h-wallet').innerHTML = `<div class="w-item"><div class="w-val">${aktif.length}</div><div class="w-lbl">Survei aktif</div></div>
-        <div class="w-item"><div class="w-val">${q}</div><div class="w-lbl">Antrean offline</div></div>
-        <div class="w-item"><div class="w-val">${Master.myFaskes().length}</div><div class="w-lbl">Fasilitas</div></div>${ikmHtml}`;
-    } catch (e) { $('#h-wallet').innerHTML = `<div class="w-full" style="grid-column:1/-1;border:0">${esc(e.message)}</div>`; }
-  },
+  /* ---------- Beranda setelah login = workspace proyek ---------- */
+  home() { return WS.home(); },
 
   /* ---------- Isi survei (enumerator) ---------- */
   async isi(parts, q) {
@@ -255,7 +224,7 @@ const Views = {
       });
       return;
     }
-    const forms = M.forms.filter(f => f.status === 'aktif' && (Session.is('enumerator') ? (f.mode_input || []).includes('enumerator') : true));
+    const forms = M.forms.filter(f => f.status === 'aktif' && (f.mode_input || []).includes('enumerator'));
     App.view(UI.topbar('Isi Survei', { right: `<button class="ibtn" id="i-ref" title="Perbarui">${I('sync')}</button>` }) + `<div class="wrap narrow mt">
       <div class="card" style="background:var(--pri-soft);box-shadow:none"><div class="row">${I('wifi0')}<div class="small">Form yang tampil sudah tersimpan di perangkat. Anda tetap bisa mengisi survei tanpa internet; data dikirim otomatis saat online.</div></div></div>
       <div class="list mt">${forms.length ? forms.map(f => `<a class="li" href="#/isi/${f.id}"><div class="li-ico c1">${I('clip')}</div><div class="grow"><div class="li-t">${esc(f.judul)}</div><div class="li-s">${f.pertanyaan.filter(x => !Core.NON_INPUT[x.tipe]).length} pertanyaan · ${esc((Master.period(f.periode_id) || {}).nama || 'tanpa periode')}</div></div>${I('chev', 'chev')}</a>`).join('') : UI.empty('Belum ada survei aktif untuk Anda.')}</div></div>`);
@@ -327,19 +296,20 @@ const Views = {
     const u = Session.user;
     App.view(UI.topbar('Profil', { noBack: true }) + `<div class="wrap narrow mt">
       <div class="card center"><div class="avatar" style="width:72px;height:72px;margin:0 auto;background:var(--pri-soft);color:var(--pri);font-size:28px">${u.foto ? `<img src="${esc(u.foto)}">` : esc((u.nama || u.email)[0].toUpperCase())}</div>
-        <h3 style="margin-top:10px">${esc(u.nama || '')}</h3><div class="muted">${esc(u.email)}</div><div class="mt"><span class="chip">${esc(Core.ROLES[u.role])}</span></div></div>
+        <h3 style="margin-top:10px">${esc(u.nama || '')}</h3><div class="muted">${esc(u.email)}</div><div class="mt"><span class="chip">${esc(Core.ROLES[u.role])}</span>${u.role === 'koordinator' ? ` <span class="chip gray">${esc((u.kuota || {}).nama || '')}</span>` : ''}</div></div>
       <div class="list mt">
-        <div class="li" id="p-sync"><div class="li-ico c8">${I('sync')}</div><div class="grow"><div class="li-t">Perbarui data master</div><div class="li-s">Form, fasilitas & unit untuk mode offline</div></div></div>
+        ${Session.proj ? `<div class="li" id="p-sync"><div class="li-ico c8">${I('sync')}</div><div class="grow"><div class="li-t">Perbarui data proyek</div><div class="li-s">Form, fasilitas & unit untuk mode offline</div></div></div>` : ''}
+        <a class="li" href="#/paket/${(u.kuota || {}).paket === 'uji_coba' || !u.kuota ? 'mandiri' : u.kuota.paket}"><div class="li-ico c7">${I('gift')}</div><div class="grow"><div class="li-t">Paket layanan</div><div class="li-s">Lihat & bandingkan paket</div></div></a>
         <a class="li" href="#/antrean"><div class="li-ico c3">${I('clip')}</div><div class="grow li-t">Antrean offline</div><span class="badge hidden" data-qbadge></span></a>
         <a class="li" href="#/ganti-password"><div class="li-ico c5">${I('lock')}</div><div class="grow li-t">Ganti password</div></a>
         <a class="li" href="#/bantuan"><div class="li-ico c2">${I('help')}</div><div class="grow li-t">Bantuan</div></a>
         <div class="li" id="p-out"><div class="li-ico c10">${I('out')}</div><div class="grow li-t" style="color:var(--bad)">Keluar</div></div>
       </div><p class="center small muted mt">Versi ${esc(window.CONFIG.APP_VERSION)}${DEMO ? ' · demo' : ''}</p></div>`);
-    $('#p-sync').onclick = async () => { await Master.load(true); UI.toast('Data master diperbarui', 'ok'); };
+    const ps = $('#p-sync'); if (ps) ps.onclick = async () => { await Master.load(true); UI.toast('Data proyek diperbarui', 'ok'); };
     $('#p-out').onclick = async () => {
       const n = await Store.count('queue');
       if (n && !(await UI.confirm(n + ' data belum terkirim. Data tetap tersimpan di perangkat ini. Tetap keluar?', 'Keluar'))) return;
-      Session.clear(); Master.loaded = false; location.hash = '#/';
+      Session.clear(); Session.setProj(''); location.hash = '#/';
     };
   },
 
@@ -367,20 +337,29 @@ const Views = {
     const step = (n, t, d) => `<div class="li" style="cursor:default;align-items:flex-start"><div class="li-ico c1" style="font-weight:800">${n}</div><div class="grow"><div class="li-t">${t}</div><div class="li-s">${d}</div></div></div>`;
     App.view(UI.topbar('Bantuan') + `<div class="wrap narrow mt">
       <div class="sec-title"><h3>Alur kerja</h3></div><div class="list">
-        ${step(1, 'Siapkan data master', 'Super Admin/Koordinator mengisi Faskes & Unit dan Periode Survei. Petugas mendaftar sendiri (email + password), lalu Super Admin menyetujui dan menetapkan peran di menu Pengguna.')}
-        ${step(2, 'Buat instrumen', 'Form Builder > Instrumen Standar (9 unsur PermenPAN-RB 14/2017) atau Instrumen Baru. Atur cakupan fasilitas, mode pengisian, lalu ubah status ke Aktif.')}
-        ${step(3, 'Kumpulkan data', 'Enumerator: menu Isi Survei (bisa offline). Responden: sebar QR/tautan/WhatsApp. Kiosk: tablet di ruang tunggu.')}
-        ${step(4, 'Sinkronkan', 'Data offline tersimpan di antrean dan terkirim otomatis saat online. Cek menu Sinkron.')}
-        ${step('4b', 'Migrasi data lama', 'Menu Impor Data: unggah Excel/CSV dari Google Form, Kobo, Clappia, atau rekap manual. Kolom & jawaban dicocokkan otomatis, lalu data langsung masuk ke dashboard dan laporan.')}
-        ${step(5, 'Validasi data', 'Data Manager memeriksa Data Respons: tandai Valid/Ditolak, perbaiki atau hapus data ganda.')}
-        ${step(6, 'Analisis & laporan', 'Dashboard menampilkan IKM per unsur, fasilitas, dan unit. Menu Laporan menghasilkan dokumen Bab I–V siap tanda tangan (PDF/Word/Excel).')}
-        ${step(7, 'Publikasikan', 'Aktifkan Dashboard Publik di pengaturan form, lalu salin kode embed untuk website resmi.')}
+        ${step(1, 'Buat proyek', 'Project Koordinator menekan "Proyek baru" di Workspace. Kuota proyek, jumlah fasilitas, respons dan fitur mengikuti paket akun.')}
+        ${step(2, 'Atur tim & visibilitas', 'Menu Anggota: tambah akun via email atau kirim tautan undangan (WhatsApp). Peran: Koordinator, Data Manager, Enumerator, Pengamat. Atur pengisian publik & dashboard publik di Pengaturan proyek.')}
+        ${step(3, 'Siapkan data master', 'Faskes & Unit, Periode Survei, serta kop & penandatangan laporan (Pengaturan proyek).')}
+        ${step(4, 'Buat instrumen', 'Form Builder > Instrumen Standar (9 unsur PermenPAN-RB 14/2017) atau Instrumen Baru. Buka "Logika & alur" pada tiap pertanyaan untuk skip logic.')}
+        ${step(5, 'Kumpulkan data', 'Enumerator: Isi Survei (bisa offline). Responden: QR/tautan/WhatsApp. Kiosk: tablet di ruang tunggu. Pantau progres di Tugas Tim.')}
+        ${step(6, 'Validasi & analisis', 'Data Manager menandai Valid/Ditolak. Dashboard menampilkan IKM per unsur, fasilitas, unit dengan n dan %.')}
+        ${step(7, 'Laporan & publikasi', 'Laporan Bab I–V (ringkas/lengkap) PDF/Word/Excel; dashboard publik & kode embed.')}
       </div>
+      <div class="sec-title"><h3>Skip logic</h3></div><div class="card small"><table class="tbl">
+        <tr><td><b>Tampil bersyarat</b></td><td>Pertanyaan/bagian/teks muncul hanya bila syarat terpenuhi (DAN/ATAU), mis. kehamilan bila jk = Perempuan dan umur 15–49.</td></tr>
+        <tr><td><b>Lompat</b></td><td>Per pilihan jawaban (atau Ya/Tidak) lompat ke bagian lain atau langsung ke akhir; tiap bagian bisa punya "lanjut ke".</td></tr>
+        <tr><td><b>Akhiri survei</b></td><td>Skrining: survei selesai dengan pesan khusus; respons berstatus "tidak memenuhi" dan tidak dihitung di IKM.</td></tr>
+        <tr><td><b>Filter opsi</b></td><td>Pilihan tertentu hanya tampil bila syarat terpenuhi.</td></tr>
+        <tr><td><b>Piping</b></td><td>Tulis <code>{id}</code> di teks untuk menampilkan jawaban sebelumnya; <code>{_unit}</code>, <code>{_faskes}</code> untuk konteks.</td></tr>
+        <tr><td><b>Kolom hitung</b></td><td>Rumus otomatis, mis. <code>minggu_antara(hpht, _tanggal)</code>, IMT, skor total.</td></tr>
+        <tr><td><b>Validasi</b></td><td>Aturan antarjawaban dengan pesan sendiri; plus min/maks angka, tanggal, jumlah centang.</td></tr>
+        <tr><td><b>Variabel konteks</b></td><td>Fasilitas, unit, mode pengisian, tanggal, hari, jam.</td></tr></table>
+        <p class="help">Jawaban di pertanyaan yang tersembunyi/terlewati otomatis dibuang. Pemeriksa logika di Form Builder menandai rujukan yang salah, lompatan mundur, rumus keliru, dan bagian yang tak terjangkau.</p></div>
       <div class="sec-title"><h3>Rumus IKM</h3></div><div class="card small">
         <p style="margin-top:0">NRR unsur = jumlah nilai ÷ jumlah responden yang menjawab.<br>NRR tertimbang = NRR × bobot (1/jumlah unsur; 9 unsur = 0,111).<br>IKM = Σ NRR tertimbang. Nilai konversi = IKM × 25.</p>
         <table class="tbl"><tr><th>Konversi</th><th>Mutu</th><th>Kinerja</th></tr><tr><td>88,31–100</td><td>A</td><td>Sangat Baik</td></tr><tr><td>76,61–88,30</td><td>B</td><td>Baik</td></tr><tr><td>65,00–76,60</td><td>C</td><td>Kurang Baik</td></tr><tr><td>25,00–64,99</td><td>D</td><td>Tidak Baik</td></tr></table></div>
       <div class="sec-title"><h3>Peran pengguna</h3></div><div class="card small">
-        <p style="margin:0"><b>Super Admin</b> — semua menu, pengguna & pengaturan.<br><b>Project Koordinator</b> — form, periode, faskes, QR, embed, dashboard, laporan.<br><b>Data Manager</b> — validasi/edit data, dashboard, laporan, ekspor.<br><b>Enumerator</b> — isi survei (offline) untuk fasilitas yang ditugaskan.<br><b>Responden</b> — mengisi via tautan/QR/kiosk tanpa login.</p></div>
+        <p style="margin:0"><b>Super Admin</b> — menyetujui akun Koordinator & menetapkan paket/kuota, pesanan paket, pengaturan aplikasi, melihat semua proyek.<br><b>Project Koordinator</b> — membuat & mengelola proyek sendiri beserta timnya.<br><b>Anggota Tim</b> — bergabung ke proyek lewat undangan; perannya diatur per proyek: <i>Data Manager</i> (validasi, impor, laporan, tugas), <i>Enumerator</i> (isi survei offline, tugasnya sendiri), <i>Pengamat</i> (dashboard & laporan saja).<br><b>Responden</b> — mengisi via tautan/QR/kiosk tanpa login (bila pengisian publik aktif).</p></div>
     </div>`);
   }
 };

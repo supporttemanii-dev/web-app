@@ -1,9 +1,13 @@
-/* mock.js — server tiruan untuk MODE DEMO (API_URL kosong). Meniru Code.gs, data di localStorage. */
+/* mock.js — MODE DEMO: adapter penyimpanan localStorage untuk Server (js/server.js).
+ * Logika backend sama persis dengan Google Apps Script; hanya penyimpanannya yang berbeda. */
 const Mock = (() => {
-  const KEY = 'skm_demo_db_v5';
+  const KEY = 'skm_demo_db_v6';
   const DEMO_PW = 'demo1234';
-  function h(pw, salt) { let x = 2166136261; const s = salt + '|' + pw; for (let r = 0; r < 3; r++) for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i) + r; x = Math.imul(x, 16777619); } return 'demo$' + (x >>> 0).toString(16); } // hanya untuk demo
   let db = null;
+
+  function h(pw, salt) { let x = 2166136261; const s = salt + '|' + pw; for (let r = 0; r < 3; r++) for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i) + r; x = Math.imul(x, 16777619); } return 'demo$' + (x >>> 0).toString(16); }
+  const clone = o => JSON.parse(JSON.stringify(o));
+  const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'x' + Math.random().toString(36).slice(2) + Date.now().toString(36));
 
   function load() {
     if (db) return db;
@@ -11,52 +15,88 @@ const Mock = (() => {
     if (!db) { db = seed(); save(); }
     return db;
   }
-  function save() {
-    try { localStorage.setItem(KEY, JSON.stringify(db)); }
-    catch (e) { console.warn('Penyimpanan demo penuh', e); }
-  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { console.warn('Penyimpanan demo penuh', e); } }
   function reset() { localStorage.removeItem(KEY); db = null; load(); }
 
-  function rnd(a) { return a[Math.floor(Math.random() * a.length)]; }
-  function wpick(weights) { // weights index 0..n-1
-    const s = weights.reduce((a, b) => a + b, 0); let r = Math.random() * s;
-    for (let i = 0; i < weights.length; i++) { r -= weights[i]; if (r <= 0) return i; }
-    return weights.length - 1;
-  }
+  /* ---------- Adapter DB untuk Server ---------- */
+  const cache = {};
+  const DB = {
+    rows: t => clone(load()[t] || []),
+    upsert(t, obj, key) {
+      const list = load()[t] || (load()[t] = []);
+      const i = list.findIndex(x => String(x[key]) === String(obj[key]));
+      const o = {}; Object.keys(obj).forEach(k => { if (obj[k] !== undefined) o[k] = obj[k]; });
+      if (t === 'users' && typeof o.faskes_ids === 'string') try { o.faskes_ids = JSON.parse(o.faskes_ids); } catch (e) { }
+      if (i >= 0) list[i] = Object.assign(list[i], o); else list.push(o);
+      save(); return obj;
+    },
+    remove(t, key, val) { load()[t] = (load()[t] || []).filter(x => String(x[key]) !== String(val)); save(); },
+    schema: row => clone(row.schema || {}),
+    putSchema: f => clone(f),
+    resp: {
+      list: f => clone(load().responses[f.id] || []),
+      count: f => (load().responses[f.id] || []).length,
+      append(f, rows) { (load().responses[f.id] = load().responses[f.id] || []).push(...clone(rows)); save(); },
+      update(f, id, patch) { const x = (load().responses[f.id] || []).find(y => y.id === id); if (!x) throw new Error('Respons tidak ditemukan'); Object.assign(x, patch); save(); },
+      remove(f, id) { load().responses[f.id] = (load().responses[f.id] || []).filter(y => y.id !== id); save(); }
+    },
+    hash: h, uuid, now: () => new Date().toISOString(),
+    token: { issue: e => 'demo.' + e, verify: t => (t && t.indexOf('demo.') === 0 ? t.slice(5) : null) },
+    cache: { get: k => cache[k] && cache[k].x > Date.now() ? cache[k].v : null, put: (k, v, s) => { cache[k] = { v, x: Date.now() + s * 1000 }; }, remove: k => { delete cache[k]; } },
+    lock: fn => fn(),
+    saveMedia: d => d,
+    newPeriodStore: p => 'demo_' + (p.id || uuid().slice(0, 6)),
+    uploadPublic: dataUrl => ({ url: dataUrl }),
+    audit: () => { }
+  };
 
+  /* ---------- Data contoh ---------- */
+  function rnd(a) { return a[Math.floor(Math.random() * a.length)]; }
   function seed() {
     const D = window.DEMO_DATA;
-    const d = { users: [], faskes: [], units: [], forms: [], periods: [], settings: [], responses: {} };
+    const d = { users: [], projects: [], members: [], invites: [], tasks: [], orders: [], faskes: [], units: [], forms: [], periods: [], settings: [], responses: {} };
+    const now = new Date().toISOString();
     d.settings = Object.entries({
       app_nama: 'Survey Master by PUI-PT CPHI Universitas Udayana', instansi: 'Dinas Kesehatan Kota Maju', alamat: 'Jl. Sehat Sejahtera No. 1, Kota Maju',
       kota: 'Kota Maju', telepon: '(0361) 123456', email: 'dinkes@kotamaju.go.id', website: 'dinkes.kotamaju.go.id',
       logo: 'icons/logo.png', logo_ikon: 'icons/logo-icon.png', logo_mitra: 'icons/logo-mitra.png', warna: '#0572b5', warna_2: '#00b8e4',
-      kepala_dinas: 'dr. Nama Kepala Dinas, M.Kes', nip_kepala_dinas: '19700101 199803 1 001'
+      kepala_dinas: 'dr. Nama Kepala Dinas, M.Kes', nip_kepala_dinas: '19700101 199803 1 001', kontak_url: 'https://yayasan-pikat.org/'
     }).map(([key, value]) => ({ key, value }));
 
-    d.faskes.push({ id: 'fk_1', kode: 'PKM-KM01', nama: 'Puskesmas Kota Maju', jenis: 'Puskesmas', alamat: 'Jl. Merdeka No. 10, Kota Maju', telepon: '(0361) 654321', kepala: 'dr. Kepala Puskesmas Kota Maju', nip_kepala: '19800202 200501 2 002', logo: '', aktif: true });
-    (D ? D.units : ['Pendaftaran', 'Poli Umum', 'Poli KIA/KB', 'Poli Gigi', 'Poli Lansia', 'Laboratorium', 'Farmasi', 'UGD'])
-      .forEach((n, i) => d.units.push({ id: 'un_' + (i + 1), faskes_id: 'fk_1', nama: n, aktif: true }));
-
-    const U = (email, nama, role, fk, status, extra) => Object.assign({ email, nama, role, faskes_ids: fk, aktif: status === 'disetujui', status, telepon: '', catatan: '', salt: email, pass_hash: h(DEMO_PW, email), harus_ganti: false, dibuat: new Date().toISOString() }, extra || {});
+    const U = (email, nama, role, status, extra) => Object.assign({ email, nama, role, faskes_ids: [], aktif: status === 'disetujui', status, telepon: '', catatan: '', instansi: '', paket: '', kuota_proyek: '', paket_berakhir: '', minta: role, salt: email, pass_hash: h(DEMO_PW, email), harus_ganti: false, dibuat: now }, extra || {});
     d.users = [
-      U('superadmin@demo.id', 'Super Admin Dinkes', 'superadmin', [], 'disetujui'),
-      U('koordinator@demo.id', 'Koordinator Survei', 'koordinator', [], 'disetujui'),
-      U('datamanager@demo.id', 'Data Manager', 'datamanager', [], 'disetujui'),
-      U('enumerator@demo.id', 'Enumerator Lapangan', 'enumerator', ['fk_1'], 'disetujui'),
-      U('siti.perawat@demo.id', 'Siti Aminah', 'enumerator', ['fk_1'], 'menunggu', { telepon: '0812xxxx1111', catatan: 'Perawat Poli Umum Puskesmas Kota Maju, petugas survei triwulan IV.' }),
-      U('budi.mutu@demo.id', 'Budi Santoso', 'datamanager', ['fk_1'], 'menunggu', { telepon: '0813xxxx2222', catatan: 'Tim mutu Puskesmas Kota Maju.' })
+      U('superadmin@demo.id', 'Super Admin', 'superadmin', 'disetujui'),
+      U('koordinator@demo.id', 'Koordinator Dinkes Kota Maju', 'koordinator', 'disetujui', { paket: 'wilayah', instansi: 'Dinas Kesehatan Kota Maju' }),
+      U('datamanager@demo.id', 'Data Manager', 'pengguna', 'disetujui'),
+      U('enumerator@demo.id', 'Enumerator Lapangan', 'pengguna', 'disetujui'),
+      U('kadinkes@demo.id', 'Kepala Dinas (Pengamat)', 'pengguna', 'disetujui'),
+      U('pkm.sejahtera@demo.id', 'dr. Ayu — Puskesmas Sejahtera', 'pengguna', 'menunggu', { minta: 'koordinator', paket: 'uji_coba', instansi: 'Puskesmas Sejahtera', telepon: '0812xxxx3333', catatan: 'Ingin mencoba paket gratis untuk SKM triwulan IV.' }),
+      U('siti.perawat@demo.id', 'Siti Aminah', 'pengguna', 'menunggu', { minta: 'pengguna', telepon: '0812xxxx1111', catatan: 'Perawat Poli Umum, calon enumerator.' })
     ];
-    d.periods = [
-      { id: 'pr_1', nama: 'Semester I 2026', mulai: '2026-01-01', selesai: '2026-06-30', spreadsheet_id: 'demo', aktif: false },
-      { id: 'pr_2', nama: 'Semester II 2026', mulai: '2026-07-01', selesai: '2026-12-31', spreadsheet_id: 'demo', aktif: true }
-    ];
-    const f = Core.templateStandar();
-    f.id = 'fm_skm'; f.judul = 'SKM Puskesmas Kota Maju — Semester II 2026'; f.status = 'aktif'; f.periode_id = 'pr_2'; f.dashboard_publik = true;
-    f.faskes_mode = 'satu'; f.faskes_ids = ['fk_1']; f.populasi = 18500;
-    d.forms.push({ id: f.id, judul: f.judul, status: f.status, tipe: f.tipe, periode_id: f.periode_id, dashboard_publik: true, schema: f, dibuat_oleh: 'koordinator@demo.id', diubah: new Date().toISOString() });
 
-    // 534 respons dummy (js/demo-data.js) — kolom: ts, unit, mode, valid, umur, jk, pendidikan, pekerjaan, bayar, skor U1..U9, saran
+    /* Proyek 1 — SKM Puskesmas Kota Maju (534 respons) */
+    const P1 = 'pj_kotamaju', P2 = 'pj_kia', P3 = 'pj_rsud';
+    d.projects = [
+      { id: P1, nama: 'SKM Puskesmas Kota Maju — Semester II 2026', deskripsi: 'Survei Kepuasan Masyarakat instrumen standar PermenPAN-RB 14/2017 di 8 unit layanan.', pemilik: 'koordinator@demo.id', tahap: 'analisis', warna: '#0572b5', dashboard_publik: true, isi_publik: true, paket: 'wilayah', arsip: false, dibuat: '2026-06-20T08:00:00Z', diubah: now },
+      { id: P2, nama: 'Survei Pengalaman Pasien KIA', deskripsi: 'Contoh instrumen baru dengan skip logic: pertanyaan kehamilan hanya untuk perempuan 15–49 tahun, kolom hitung usia kehamilan & HPL.', pemilik: 'koordinator@demo.id', tahap: 'pengumpulan', warna: '#be185d', dashboard_publik: false, isi_publik: true, paket: 'wilayah', arsip: false, dibuat: '2026-10-01T08:00:00Z', diubah: now },
+      { id: P3, nama: 'SKM RSUD Kota Maju 2027', deskripsi: 'Persiapan survei tahunan rumah sakit.', pemilik: 'koordinator@demo.id', tahap: 'persiapan', warna: '#7c3aed', dashboard_publik: false, isi_publik: false, paket: 'wilayah', arsip: false, dibuat: now, diubah: now }
+    ];
+    d.members = [
+      { id: 'mb_1', project_id: P1, email: 'datamanager@demo.id', peran: 'datamanager', ditambah_oleh: 'koordinator@demo.id', dibuat: now },
+      { id: 'mb_2', project_id: P1, email: 'enumerator@demo.id', peran: 'enumerator', ditambah_oleh: 'koordinator@demo.id', dibuat: now },
+      { id: 'mb_3', project_id: P1, email: 'kadinkes@demo.id', peran: 'pengamat', ditambah_oleh: 'koordinator@demo.id', dibuat: now },
+      { id: 'mb_4', project_id: P2, email: 'enumerator@demo.id', peran: 'enumerator', ditambah_oleh: 'koordinator@demo.id', dibuat: now },
+      { id: 'mb_5', project_id: P2, email: 'datamanager@demo.id', peran: 'datamanager', ditambah_oleh: 'koordinator@demo.id', dibuat: now }
+    ];
+
+    d.faskes.push({ id: 'fk_1', project_id: P1, kode: 'PKM-KM01', nama: 'Puskesmas Kota Maju', jenis: 'Puskesmas', alamat: 'Jl. Merdeka No. 10, Kota Maju', telepon: '(0361) 654321', kepala: 'dr. Kepala Puskesmas Kota Maju', nip_kepala: '19800202 200501 2 002', logo: '', aktif: true });
+    (D ? D.units : ['Pendaftaran', 'Poli Umum', 'Poli KIA/KB', 'Poli Gigi', 'Poli Lansia', 'Laboratorium', 'Farmasi', 'UGD'])
+      .forEach((n, i) => d.units.push({ id: 'un_' + (i + 1), project_id: P1, faskes_id: 'fk_1', nama: n, aktif: true }));
+    d.periods.push({ id: 'pr_2', project_id: P1, nama: 'Semester II 2026', mulai: '2026-07-01', selesai: '2026-12-31', spreadsheet_id: 'demo', aktif: true });
+
+    const f = Core.templateStandar();
+    Object.assign(f, { id: 'fm_skm', judul: 'SKM Puskesmas Kota Maju — Semester II 2026', status: 'aktif', periode_id: 'pr_2', dashboard_publik: true, faskes_mode: 'satu', faskes_ids: ['fk_1'], populasi: 18500, project_id: P1 });
+    d.forms.push({ id: f.id, project_id: P1, judul: f.judul, status: f.status, tipe: f.tipe, periode_id: f.periode_id, dashboard_publik: true, schema: f, dibuat_oleh: 'koordinator@demo.id', diubah: now });
     const MODES = ['enumerator', 'responden', 'kiosk'];
     d.responses[f.id] = (D ? D.rows : []).map((r, i) => {
       const data = { umur: r[4], jk: String(r[5]), pendidikan: String(r[6]), pekerjaan: String(r[7]), bayar: String(r[8]) };
@@ -64,223 +104,79 @@ const Mock = (() => {
       if (r[10]) data.saran = D.saran[r[10] - 1];
       return { id: 'r_' + i, client_uuid: 'seed_' + i, ts: new Date(r[0]).toISOString(), form_id: f.id, periode_id: 'pr_2', faskes_id: 'fk_1', unit_id: 'un_' + (r[1] + 1), mode: MODES[r[2]], petugas: r[2] === 0 ? 'enumerator@demo.id' : '', status: r[3] ? 'valid' : 'baru', data };
     });
+
+    /* Proyek 2 — Survei KIA (contoh skip logic) */
+    d.faskes.push({ id: 'fk_kia', project_id: P2, kode: 'PKM-KM01', nama: 'Puskesmas Kota Maju', jenis: 'Puskesmas', alamat: 'Jl. Merdeka No. 10', aktif: true });
+    ['Poli KIA/KB', 'Poli Umum', 'Imunisasi'].forEach((n, i) => d.units.push({ id: 'uk_' + (i + 1), project_id: P2, faskes_id: 'fk_kia', nama: n, aktif: true }));
+    const kia = formKIA(P2);
+    d.forms.push({ id: kia.id, project_id: P2, judul: kia.judul, status: 'aktif', tipe: 'custom', periode_id: '', dashboard_publik: true, schema: kia, dibuat_oleh: 'koordinator@demo.id', diubah: now });
+    d.responses[kia.id] = contohKIA(kia);
+
+    /* Tugas tim */
+    const T = (pid, judul, pic, status, tenggat, extra) => Object.assign({ id: 'tk_' + Math.random().toString(36).slice(2, 8), project_id: pid, judul, deskripsi: '', pic, tenggat, status, prioritas: 'sedang', target: '', capaian: '', dibuat_oleh: 'koordinator@demo.id', dibuat: now, urutan: 0 }, extra || {});
+    d.tasks = [
+      T(P1, 'Validasi data respons Oktober', 'datamanager@demo.id', 'proses', '2026-12-05', { prioritas: 'tinggi', deskripsi: 'Tandai valid/tolak data masuk, cek duplikasi.' }),
+      T(P1, 'Kumpulkan 60 responden Poli Umum', 'enumerator@demo.id', 'selesai', '2026-11-15', { target: 60, capaian: 60 }),
+      T(P1, 'Tambahan 40 responden Farmasi & UGD', 'enumerator@demo.id', 'proses', '2026-12-10', { target: 40, capaian: 18 }),
+      T(P1, 'Susun laporan lengkap & RTL', 'koordinator@demo.id', 'belum', '2026-12-20', { prioritas: 'tinggi' }),
+      T(P1, 'Publikasi hasil IKM di website', 'koordinator@demo.id', 'belum', '2026-12-31'),
+      T(P2, 'Uji coba instrumen KIA (10 responden)', 'enumerator@demo.id', 'proses', '2026-12-03', { target: 10, capaian: 6 }),
+      T(P2, 'Review skip logic kehamilan', 'koordinator@demo.id', 'selesai', '2026-11-20'),
+      T(P3, 'Siapkan daftar unit layanan RSUD', 'koordinator@demo.id', 'belum', '2027-01-10')
+    ];
+    d.orders = [
+      { id: 'od_1', nama: 'dr. Bagus', instansi: 'RSUD Kabupaten Contoh', email: 'mutu@rsud-contoh.id', telepon: '0813xxxx4444', paket: 'enumerator', pesan: 'Butuh survei independen untuk akreditasi Maret 2027.', status: 'baru', catatan_admin: '', dibuat: now },
+      { id: 'od_2', nama: 'Kasubag Program', instansi: 'Dinkes Kabupaten Sentosa', email: 'program@dinkes-sentosa.id', telepon: '0812xxxx5555', paket: 'wilayah', pesan: '24 Puskesmas, mohon penawaran.', status: 'diproses', catatan_admin: 'Jadwalkan demo 5 Des', dibuat: now }
+    ];
     return d;
   }
 
-  const KEYS = { users: 'email', settings: 'key' };
-  const keyOf = t => KEYS[t] || 'id';
-
-  function userFromToken(token) {
-    if (!token || token.indexOf('demo.') !== 0) return null;
-    const email = token.slice(5);
-    const u = load().users.find(x => x.email === email && x.aktif && x.status === 'disetujui');
-    return u ? pub(u) : null;
+  function O(arr) { return arr.map((l, i) => ({ v: String(i + 1), l })); }
+  function formKIA(pid) {
+    const q = [
+      { id: 'h_awal', tipe: 'halaman', label: 'Data Responden' },
+      { id: 'umur', tipe: 'angka', label: 'Umur responden (tahun)', wajib: true, min: 10, max: 100, kategori: 'profil', peran: 'umur', akhiri: { gabung: 'dan', syarat: [{ q: 'umur', op: '<', v: 15 }], pesan: 'Terima kasih. Survei ini ditujukan untuk responden berusia 15 tahun ke atas.', status: 'tidak_memenuhi' } },
+      { id: 'jk', tipe: 'pilihan', label: 'Jenis kelamin', wajib: true, kategori: 'profil', opsi: [{ v: '1', l: 'Laki-laki', lompat: 'h_nilai' }, { v: '2', l: 'Perempuan' }] },
+      { id: 'h_kia', tipe: 'halaman', label: 'Kesehatan Ibu', logika: { gabung: 'dan', syarat: [{ q: 'jk', op: '=', v: '2' }, { q: 'umur', op: 'antara', v: 15, v2: 49 }] } },
+      { id: 'info_kia', tipe: 'catatan', label: 'Bagian ini hanya muncul untuk responden perempuan usia 15–49 tahun.' },
+      { id: 'hamil', tipe: 'ya_tidak', label: 'Apakah Ibu sedang hamil saat ini?', wajib: true },
+      { id: 'hpht', tipe: 'tanggal', label: 'Tanggal hari pertama haid terakhir (HPHT)', hint: 'Perkiraan bila tidak ingat pasti', wajib: true, logika: { gabung: 'dan', syarat: [{ q: 'hamil', op: '=', v: '1' }] } },
+      { id: 'uk', tipe: 'hitung', label: 'Usia kehamilan (minggu)', rumus: 'minggu_antara(hpht, _tanggal)', desimal: 0, tampil_nilai: true, logika: { gabung: 'dan', syarat: [{ q: 'hamil', op: '=', v: '1' }] } },
+      { id: 'hpl', tipe: 'hitung', label: 'Hari perkiraan lahir (HPL)', rumus: "tambah_hari(hpht, 280)", tampil_nilai: true, logika: { gabung: 'dan', syarat: [{ q: 'hamil', op: '=', v: '1' }] } },
+      { id: 'trimester', tipe: 'hitung', label: 'Trimester', rumus: 'jika(uk < 14, 1, jika(uk < 28, 2, 3))', desimal: 0, tampil_nilai: true, logika: { gabung: 'dan', syarat: [{ q: 'hamil', op: '=', v: '1' }] } },
+      { id: 'anc', tipe: 'pilihan', label: 'Berapa kali Ibu sudah melakukan pemeriksaan kehamilan (ANC) pada kehamilan ini?', wajib: true, logika: { gabung: 'dan', syarat: [{ q: 'hamil', op: '=', v: '1' }] }, opsi: O(['Belum pernah', '1–3 kali', '4–5 kali', '6 kali atau lebih']) },
+      { id: 'alasan_anc', tipe: 'paragraf', label: 'Apa alasan Ibu belum memeriksakan kehamilan di usia kehamilan {uk} minggu?', wajib: false, logika: { gabung: 'dan', syarat: [{ q: 'anc', op: '=', v: '1' }, { q: 'uk', op: '>=', v: 12 }] } },
+      { id: 'keluhan', tipe: 'kotakcentang', label: 'Keluhan yang Ibu rasakan bulan ini', opsi: [{ v: '1', l: 'Mual/muntah', tampil: { gabung: 'dan', syarat: [{ q: 'hamil', op: '=', v: '1' }] } }, { v: '2', l: 'Bengkak pada kaki', tampil: { gabung: 'dan', syarat: [{ q: 'trimester', op: '>=', v: 2 }] } }, { v: '3', l: 'Nyeri haid', tampil: { gabung: 'dan', syarat: [{ q: 'hamil', op: '=', v: '0' }] } }, { v: '4', l: 'Pusing' }, { v: '5', l: 'Tidak ada keluhan' }] },
+      { id: 'kb', tipe: 'pilihan', label: 'Metode KB yang saat ini digunakan', logika: { gabung: 'dan', syarat: [{ q: 'hamil', op: '=', v: '0' }] }, opsi: O(['Tidak ber-KB', 'Pil', 'Suntik', 'Implan', 'IUD', 'Lainnya']) },
+      { id: 'h_nilai', tipe: 'halaman', label: 'Penilaian Layanan' },
+      { id: 'puas', tipe: 'rating', label: 'Seberapa puas Anda dengan layanan di {_unit} hari ini?', wajib: true, max: 5 },
+      { id: 'nps', tipe: 'skala_linear', label: 'Seberapa mungkin Anda merekomendasikan Puskesmas ini kepada keluarga atau teman?', wajib: true, min: 0, max: 10, lbl_min: 'Sangat tidak mungkin', lbl_max: 'Sangat mungkin' },
+      { id: 'perbaikan', tipe: 'paragraf', label: 'Apa yang paling perlu kami perbaiki?', wajib: true, logika: { gabung: 'dan', syarat: [{ q: 'nps', op: '<=', v: 6 }] } },
+      { id: 'pujian', tipe: 'paragraf', label: 'Apa yang paling Anda sukai dari layanan kami?', logika: { gabung: 'dan', syarat: [{ q: 'nps', op: '>=', v: 9 }] } }
+    ];
+    return { id: 'fm_kia', project_id: pid, judul: 'Survei Pengalaman Pasien KIA', deskripsi: 'Survei singkat pengalaman pasien di layanan KIA. Pertanyaan menyesuaikan jawaban Anda.', tipe: 'custom', status: 'aktif', faskes_mode: 'satu', faskes_ids: ['fk_kia'], unit_wajib: true, unit_ids: [], mode_input: ['enumerator', 'responden', 'kiosk'], dashboard_publik: true, persetujuan: 'Saya bersedia mengisi survei ini secara sukarela.', populasi: 0, pertanyaan: q };
   }
-  function pub(u) { const o = Object.assign({}, u); delete o.pass_hash; delete o.salt; return o; }
-  function cekPw(pw) { pw = String(pw || ''); if (pw.length < 8) fail('Password minimal 8 karakter'); if (!/[A-Za-z]/.test(pw) || !/[0-9]/.test(pw)) fail('Password harus mengandung huruf dan angka'); }
-  function fail(msg, auth) { const e = new Error(msg); if (auth === false) e.auth = false; throw e; }
-  function formOf(id) {
-    const row = load().forms.find(f => f.id === id);
-    if (!row) fail('Form tidak ditemukan');
-    return Object.assign({}, row.schema, { id: row.id, status: row.status, periode_id: row.periode_id, dashboard_publik: !!row.dashboard_publik });
+  function contohKIA(form) {
+    const out = [];
+    for (let i = 0; i < 46; i++) {
+      const ts = new Date(Date.now() - Math.random() * 40 * 864e5);
+      const jk = Math.random() < 0.78 ? '2' : '1';
+      const umur = jk === '2' ? 18 + Math.floor(Math.random() * 25) : 20 + Math.floor(Math.random() * 40);
+      const hamil = Math.random() < 0.6 ? '1' : '0';
+      const hp = new Date(ts.getTime() - (6 + Math.random() * 30) * 7 * 864e5).toISOString().slice(0, 10);
+      const nps = Math.floor(Math.random() * 11);
+      const raw = { umur, jk, hamil, hpht: hp, anc: String(1 + Math.floor(Math.random() * 4)), keluhan: [rnd(['1', '2', '3', '4', '5'])], kb: String(1 + Math.floor(Math.random() * 6)), puas: String(3 + Math.floor(Math.random() * 3)), nps: String(nps), perbaikan: 'Waktu tunggu di KIA', pujian: 'Bidan ramah', alasan_anc: 'Belum sempat' };
+      const ctx = Core.buatKonteks({ faskes_id: 'fk_kia', unit_id: 'uk_1', mode: 'enumerator', ts: ts.toISOString() });
+      const data = Core.bersihkan(form, raw, ctx);
+      out.push({ id: 'rk_' + i, client_uuid: 'kia_' + i, ts: ts.toISOString(), form_id: form.id, periode_id: '', faskes_id: 'fk_kia', unit_id: rnd(['uk_1', 'uk_1', 'uk_2', 'uk_3']), mode: 'enumerator', petugas: 'enumerator@demo.id', status: 'baru', data });
+    }
+    return out;
   }
-  function canSeeFaskes(user, fid) {
-    if (!user || ['superadmin', 'koordinator'].includes(user.role)) return true;
-    return !(user.faskes_ids || []).length || user.faskes_ids.includes(fid);
-  }
-  function pubSettings() { const s = {}; load().settings.forEach(r => s[r.key] = r.value); return s; }
-
-  const PUBLIC = { ping: 1, login: 1, register: 1, publicFaskes: 1, publicSettings: 1, publicForms: 1, publicForm: 1, publicDashboard: 1, submit: 1, demoUsers: 1 };
-
-  const H = {
-    ping: () => ({ pong: true }),
-    demoUsers: () => load().users.filter(u => u.status === 'disetujui' && u.email.endsWith('@demo.id')).map(u => ({ email: u.email, nama: u.nama, role: u.role })),
-    register: (r) => {
-      const email = String(r.email || '').trim().toLowerCase();
-      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) fail('Email tidak valid');
-      if (!String(r.nama || '').trim()) fail('Nama wajib diisi');
-      cekPw(r.password);
-      const ex = load().users.find(u => u.email === email);
-      if (ex && ex.status !== 'ditolak') fail(ex.status === 'menunggu' ? 'Email ini sudah mendaftar dan sedang menunggu persetujuan' : 'Email sudah terdaftar. Silakan masuk.');
-      if (ex) load().users = load().users.filter(u => u.email !== email);
-      load().users.push({ email, nama: r.nama.trim(), role: Core.ROLE_DAFTAR.includes(r.role) ? r.role : 'enumerator', faskes_ids: r.faskes_ids || [], aktif: false, status: 'menunggu', telepon: r.telepon || '', catatan: r.catatan || '', salt: email, pass_hash: h(r.password, email), harus_ganti: false, dibuat: new Date().toISOString() });
-      save(); return { status: 'menunggu' };
-    },
-    login: (r) => {
-      const email = String(r.email || '').trim().toLowerCase();
-      const u = load().users.find(x => x.email === email);
-      if (!u || h(r.password || '', u.salt) !== u.pass_hash) fail('Email atau password salah');
-      if (u.status === 'menunggu') fail('Akun Anda masih menunggu persetujuan Super Admin');
-      if (u.status === 'ditolak') fail('Pendaftaran akun ini ditolak. Hubungi Super Admin.');
-      if (!u.aktif) fail('Akun dinonaktifkan. Hubungi Super Admin.');
-      return { token: 'demo.' + u.email, user: pub(u), settings: pubSettings() };
-    },
-    gantiPassword: (r, user) => {
-      const u = load().users.find(x => x.email === user.email);
-      if (h(r.lama || '', u.salt) !== u.pass_hash) fail('Password lama salah');
-      cekPw(r.baru); if (r.baru === r.lama) fail('Password baru harus berbeda');
-      u.pass_hash = h(r.baru, u.salt); u.harus_ganti = false; save(); return { ok: true };
-    },
-    approveUser: (r, user) => {
-      if (user.role !== 'superadmin') fail('Tidak diizinkan');
-      const u = load().users.find(x => x.email === r.email); if (!u) fail('Pengguna tidak ditemukan');
-      u.status = r.setuju ? 'disetujui' : 'ditolak'; u.aktif = !!r.setuju; u.disetujui_oleh = user.email;
-      if (r.setuju) { if (!Core.ROLES[r.role]) fail('Peran tidak valid'); u.role = r.role; u.faskes_ids = r.faskes_ids || []; }
-      save(); return { email: u.email, status: u.status };
-    },
-    resetPassword: (r, user) => {
-      if (user.role !== 'superadmin') fail('Tidak diizinkan');
-      cekPw(r.password);
-      const u = load().users.find(x => x.email === r.email); if (!u) fail('Pengguna tidak ditemukan');
-      u.pass_hash = h(r.password, u.salt); u.harus_ganti = true; save(); return { ok: true };
-    },
-    me: (r, user) => ({ user, settings: pubSettings() }),
-    publicSettings: () => pubSettings(),
-    publicFaskes: () => load().faskes.filter(f => f.aktif !== false).map(f => ({ id: f.id, nama: f.nama })),
-    publicForms: () => load().forms.map(r => formOf(r.id)).filter(f => (f.status === 'aktif' && (f.mode_input || []).some(m => m !== 'enumerator')) || f.dashboard_publik)
-      .map(f => ({ id: f.id, judul: f.judul, responden: f.status === 'aktif' && (f.mode_input || []).includes('responden'), dashboard: !!f.dashboard_publik })),
-    list: (r, user) => {
-      const t = r.table;
-      if (!Core.READ[t] || !Core.can(user.role, Core.READ[t])) fail('Tidak diizinkan membaca ' + t);
-      let rows = JSON.parse(JSON.stringify(load()[t]));
-      if (t === 'users') rows = rows.map(pub);
-      if (t === 'forms') {
-        rows = rows.map(x => formOf(x.id));
-        if (user.role === 'enumerator') rows = rows.filter(f => f.status === 'aktif' && (f.mode_input || []).includes('enumerator'));
-      }
-      if (t === 'faskes') rows = rows.filter(x => canSeeFaskes(user, x.id));
-      if (t === 'units') rows = rows.filter(x => canSeeFaskes(user, x.faskes_id));
-      return rows;
-    },
-    bootstrap: (r, user) => {
-      const o = {};
-      ['faskes', 'units', 'forms', 'periods', 'settings'].forEach(t => o[t] = H.list({ table: t }, user));
-      if (user.role === 'superadmin') o.users = H.list({ table: 'users' }, user);
-      return o;
-    },
-    save: (r, user) => {
-      const t = r.table;
-      if (!Core.WRITE[t] || !Core.can(user.role, Core.WRITE[t])) fail('Tidak diizinkan mengubah ' + t);
-      const key = keyOf(t);
-      const row = r.row || {};
-      if (!row[key]) row[key] = Core.uid(t.slice(0, 2) + '_');
-      if (t === 'users') {
-        row.email = String(row.email).trim().toLowerCase(); if (!Core.ROLES[row.role]) fail('Peran tidak valid');
-        const pw = row.password; delete row.password; delete row.pass_hash; delete row.salt; delete row.harus_ganti;
-        if (!load().users.some(u => u.email === row.email)) { cekPw(pw); Object.assign(row, { salt: row.email, pass_hash: h(pw, row.email), harus_ganti: true, status: 'disetujui', disetujui_oleh: user.email, dibuat: new Date().toISOString() }); }
-      }
-      let store = load()[t];
-      if (t === 'forms') {
-        const f = row.schema || row; f.id = row.id;
-        const out = { id: row.id, judul: f.judul, status: f.status || 'draft', tipe: f.tipe || 'custom', periode_id: f.periode_id || '', dashboard_publik: !!f.dashboard_publik, schema: f, dibuat_oleh: user.email, diubah: new Date().toISOString() };
-        const i = store.findIndex(x => x.id === row.id);
-        if (i >= 0) store[i] = out; else store.push(out);
-        save();
-        return formOf(row.id);
-      }
-      if (t === 'periods' && !row.spreadsheet_id) row.spreadsheet_id = 'demo_' + row.id;
-      const i = store.findIndex(x => String(x[key]) === String(row[key]));
-      if (i >= 0) store[i] = Object.assign(store[i], row); else store.push(row);
-      save();
-      return t === 'users' ? pub(store.find(x => x.email === row.email)) : row;
-    },
-    saveSettings: (r, user) => {
-      if (user.role !== 'superadmin') fail('Tidak diizinkan');
-      Object.keys(r.values || {}).forEach(k => { const x = load().settings.find(y => y.key === k); if (x) x.value = r.values[k]; else load().settings.push({ key: k, value: r.values[k] }); });
-      save(); return pubSettings();
-    },
-    remove: (r, user) => {
-      const t = r.table;
-      if (!Core.WRITE[t] || !Core.can(user.role, Core.WRITE[t])) fail('Tidak diizinkan menghapus ' + t);
-      if (t === 'users' && r.id === user.email) fail('Tidak bisa menghapus akun sendiri');
-      const key = keyOf(t);
-      load()[t] = load()[t].filter(x => String(x[key]) !== String(r.id));
-      save();
-      return { removed: r.id };
-    },
-    publicForm: (r) => {
-      const f = formOf(r.form_id);
-      if (f.status !== 'aktif') fail('Survei belum dibuka atau sudah ditutup');
-      if (!(f.mode_input || []).some(m => m !== 'enumerator')) fail('Survei ini hanya diisi oleh petugas');
-      let faskes = load().faskes.filter(x => x.aktif !== false);
-      if (f.faskes_ids && f.faskes_ids.length) faskes = faskes.filter(x => f.faskes_ids.includes(x.id));
-      const ids = faskes.map(x => x.id);
-      let units = load().units.filter(u => ids.includes(u.faskes_id));
-      if (f.unit_ids && f.unit_ids.length) units = units.filter(u => f.unit_ids.includes(u.id));
-      return { form: f, faskes, units, settings: pubSettings() };
-    },
-    submit: (r, user) => {
-      const res = { ok: [], dupe: [], err: {} };
-      (r.items || []).forEach(it => {
-        const id = it.client_uuid;
-        let form;
-        try { form = formOf(it.form_id); } catch (e) { res.err[id] = e.message; return; }
-        const list = load().responses[form.id] || (load().responses[form.id] = []);
-        if (list.some(x => x.client_uuid === id)) { res.dupe.push(id); return; }
-        const impor = it.mode === 'impor';
-        if (impor) { if (!user || !Core.can(user.role, Core.RESP.impor)) { res.err[id] = 'Impor tidak diizinkan untuk peran ini'; return; } }
-        else if (it.mode === 'enumerator') { if (!user) { res.err[id] = 'Perlu login petugas'; return; } }
-        else if (form.status !== 'aktif' || !(form.mode_input || []).includes(it.mode)) { res.err[id] = 'Survei tidak menerima mode ' + it.mode; return; }
-        const errs = Core.validate(form, it.data || {}, { abaikanWajib: impor });
-        if (Object.keys(errs).length) { res.err[id] = 'Validasi: ' + Object.keys(errs).join(', '); return; }
-        list.push({ id: Core.uid('r_'), client_uuid: id, ts: it.ts, form_id: form.id, periode_id: form.periode_id, faskes_id: it.faskes_id, unit_id: it.unit_id, mode: it.mode, petugas: user ? user.email : '', status: impor ? 'valid' : 'baru', data: it.data });
-        res.ok.push(id);
-      });
-      save();
-      return res;
-    },
-    responses: (r, user) => {
-      if (!Core.can(user.role, Core.RESP.read)) fail('Tidak diizinkan');
-      const form = formOf(r.form_id); const f = r.filter || {};
-      let rows = JSON.parse(JSON.stringify(load().responses[form.id] || [])).filter(x => {
-        const d = String(x.ts).slice(0, 10);
-        if (f.dari && d < f.dari) return false;
-        if (f.sampai && d > f.sampai) return false;
-        if (f.faskes_id && x.faskes_id !== f.faskes_id) return false;
-        if (f.unit_id && x.unit_id !== f.unit_id) return false;
-        if (f.status && x.status !== f.status) return false;
-        return canSeeFaskes(user, x.faskes_id);
-      });
-      if (!['superadmin', 'datamanager'].includes(user.role)) {
-        const pii = (form.pertanyaan || []).filter(q => q.pii).map(q => q.id);
-        rows.forEach(x => pii.forEach(k => { if (x.data[k] !== undefined) x.data[k] = '•••'; }));
-      }
-      return rows;
-    },
-    updateResponse: (r, user) => {
-      if (!Core.can(user.role, Core.RESP.edit)) fail('Tidak diizinkan');
-      const x = (load().responses[r.form_id] || []).find(y => y.id === r.id);
-      if (!x) fail('Respons tidak ditemukan');
-      if (r.status) x.status = r.status;
-      if (r.data) x.data = r.data;
-      save(); return { id: r.id };
-    },
-    deleteResponse: (r, user) => {
-      if (!Core.can(user.role, Core.RESP.edit)) fail('Tidak diizinkan');
-      load().responses[r.form_id] = (load().responses[r.form_id] || []).filter(y => y.id !== r.id);
-      save(); return { removed: r.id };
-    },
-    aggregate: (r, user) => {
-      const form = formOf(r.form_id);
-      const rows = (load().responses[form.id] || []).filter(x => canSeeFaskes(user, x.faskes_id));
-      return Core.aggregate(form, rows, r.filter || {}, {});
-    },
-    publicDashboard: (r) => {
-      const form = formOf(r.form_id);
-      if (!form.dashboard_publik) fail('Dashboard survei ini tidak dibuka untuk publik');
-      const agg = Core.aggregate(form, load().responses[form.id] || [], r.filter || {}, { publik: true });
-      const pub = JSON.parse(JSON.stringify(form)); pub.pertanyaan = pub.pertanyaan.filter(q => !q.pii); delete pub.persetujuan;
-      return { form: pub, agg, faskes: load().faskes, units: load().units, settings: pubSettings() };
-    },
-    uploadPublic: (r) => ({ url: r.dataUrl })
-  };
 
   function handle(req) {
-    const fn = H[req.action];
-    if (!fn) fail('Aksi tidak dikenal: ' + req.action);
-    const user = userFromToken(req.token);
-    if (!PUBLIC[req.action] && !user) fail('Sesi berakhir, silakan masuk ulang', false);
-    return fn(req, user);
+    if (req.action === 'demoUsers') return load().users.filter(u => u.status === 'disetujui').map(u => ({ email: u.email, nama: u.nama, role: u.role }));
+    load();
+    return Server.handle(DB, req);
   }
-  return { handle, reset };
+  return { handle, reset, DB };
 })();
