@@ -22,7 +22,7 @@ const Store = (() => {
       const t = d.transaction(store, mode);
       const s = t.objectStore(store);
       const out = fn(s);
-      t.oncomplete = () => res(out && out.result !== undefined ? out.result : out);
+      t.oncomplete = () => res(out && typeof IDBRequest !== 'undefined' && out instanceof IDBRequest ? out.result : out); // kunci tidak ada → undefined
       t.onerror = () => rej(t.error);
     });
   }

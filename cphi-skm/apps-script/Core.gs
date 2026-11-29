@@ -43,12 +43,20 @@ var Core = (function () {
   var STATUS_TUGAS = [{ id: 'belum', nama: 'Belum dikerjakan' }, { id: 'proses', nama: 'Sedang dikerjakan' }, { id: 'selesai', nama: 'Selesai' }];
 
   /* ---------- Paket layanan ---------- */
+  /* Paket & tarif 2027 (Usulan Tarif SKM Puskesmas & Rumah Sakit 2027).
+   * harga = harga terendah (Rupiah); rincian tarif per jumlah sampel ada di js/paket-info.js.
+   * proyek/fasilitas/respons: 0 = tidak dibatasi. lama:true = paket lama, tetap dikenali tetapi tidak dijual. */
+  var SEMUA_MODE = ['responden', 'kiosk', 'enumerator'];
   var PAKET = {
-    uji_coba: { nama: 'Uji Coba Gratis', harga: 0, satuan: '30 hari', proyek: 1, fasilitas: 1, respons: 50, mode: ['responden', 'kiosk', 'enumerator'], enumerator_cphi: false, impor: false, laporan_lengkap: true, dashboard_publik: false, hari: 30 },
-    mandiri: { nama: 'Fasilitas Mandiri', harga: 5000000, satuan: 'tahun', proyek: 2, fasilitas: 1, respons: 0, mode: ['responden', 'kiosk'], enumerator_cphi: false, impor: true, laporan_lengkap: true, dashboard_publik: true, hari: 365 },
-    enumerator: { nama: 'Fasilitas + Enumerator', harga: 8000000, satuan: 'survei', proyek: 1, fasilitas: 1, respons: 0, mode: ['responden', 'kiosk', 'enumerator'], enumerator_cphi: true, impor: true, laporan_lengkap: true, dashboard_publik: true, hari: 180 },
-    wilayah: { nama: 'Wilayah (Dinkes)', harga: 100000000, satuan: 'tahun', proyek: 10, fasilitas: 30, respons: 0, mode: ['responden', 'kiosk', 'enumerator'], enumerator_cphi: false, impor: true, laporan_lengkap: true, dashboard_publik: true, hari: 365 },
-    enterprise: { nama: 'Enterprise', harga: null, satuan: 'kustom', proyek: 0, fasilitas: 0, respons: 0, mode: ['responden', 'kiosk', 'enumerator'], enumerator_cphi: true, impor: true, laporan_lengkap: true, dashboard_publik: true, hari: 365 }
+    uji_coba: { nama: 'Uji Coba Gratis', harga: 0, satuan: '30 hari', proyek: 1, fasilitas: 1, respons: 50, mode: SEMUA_MODE, enumerator_cphi: false, impor: false, laporan_lengkap: true, dashboard_publik: false, hari: 30 },
+    puskesmas_inti: { nama: 'SKM Puskesmas · Laporan Inti', harga: 3500000, mulai: true, satuan: 'periode', proyek: 1, fasilitas: 1, respons: 0, mode: SEMUA_MODE, enumerator_cphi: true, impor: true, laporan_lengkap: false, dashboard_publik: true, hari: 365, segmen: 'puskesmas' },
+    puskesmas_lengkap: { nama: 'SKM Puskesmas · Laporan Lengkap', harga: 6000000, mulai: true, satuan: 'periode', proyek: 1, fasilitas: 1, respons: 0, mode: SEMUA_MODE, enumerator_cphi: true, impor: true, laporan_lengkap: true, dashboard_publik: true, hari: 365, segmen: 'puskesmas' },
+    rumah_sakit: { nama: 'SKM Rumah Sakit', harga: 45000000, mulai: true, satuan: 'periode', proyek: 1, fasilitas: 1, respons: 0, mode: SEMUA_MODE, enumerator_cphi: true, impor: true, laporan_lengkap: true, dashboard_publik: true, hari: 365, segmen: 'rs' },
+    enterprise: { nama: 'Kustom / Dinas Kesehatan', harga: null, satuan: 'sesuai lingkup', proyek: 0, fasilitas: 0, respons: 0, mode: SEMUA_MODE, enumerator_cphi: true, impor: true, laporan_lengkap: true, dashboard_publik: true, hari: 365 },
+    // paket lama (akun yang sudah memakainya tetap berjalan)
+    mandiri: { lama: true, nama: 'Fasilitas Mandiri (lama)', harga: 5000000, satuan: 'tahun', proyek: 2, fasilitas: 1, respons: 0, mode: ['responden', 'kiosk'], enumerator_cphi: false, impor: true, laporan_lengkap: true, dashboard_publik: true, hari: 365 },
+    enumerator: { lama: true, nama: 'Fasilitas + Enumerator (lama)', harga: 8000000, satuan: 'survei', proyek: 1, fasilitas: 1, respons: 0, mode: SEMUA_MODE, enumerator_cphi: true, impor: true, laporan_lengkap: true, dashboard_publik: true, hari: 180 },
+    wilayah: { lama: true, nama: 'Wilayah (lama)', harga: 100000000, satuan: 'tahun', proyek: 10, fasilitas: 30, respons: 0, mode: SEMUA_MODE, enumerator_cphi: false, impor: true, laporan_lengkap: true, dashboard_publik: true, hari: 365 }
   };
   function paket(id) { return PAKET[id] || PAKET.uji_coba; }
 

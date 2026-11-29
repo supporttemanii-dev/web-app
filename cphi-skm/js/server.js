@@ -21,6 +21,7 @@
  */
 var Server = (function () {
   'use strict';
+  var VERSI = '2.2';
 
   function T(v) { return v === true || v === 'TRUE' || v === 'true' || v === 1 || v === '1'; }
   function J(v, d) { if (v === '' || v === null || v === undefined) return d; if (typeof v !== 'string') return v; try { return JSON.parse(v); } catch (e) { return d; } }
@@ -189,7 +190,7 @@ var Server = (function () {
   var PUBLIK = { ping: 1, login: 1, register: 1, publicSettings: 1, publicProjects: 1, publicForm: 1, publicDashboard: 1, submit: 1, order: 1, inviteInfo: 1, paketList: 1 };
 
   var A = {
-    ping: function (DB) { return { pong: true, time: DB.now() }; },
+    ping: function (DB) { return { pong: true, versi: VERSI, time: DB.now() }; },
     publicSettings: function (DB) { return publicSettings(DB); },
     paketList: function () { return Core.PAKET; },
 
@@ -340,7 +341,7 @@ var Server = (function () {
     /* ---------- Proyek ---------- */
     myProjects: function (DB, r, user) {
       var list = DB.rows('projects').filter(function (p) { return user.role === 'superadmin' || peran(DB, user, p.id); });
-      return { projects: list.map(function (p) { return ringkasProyek(DB, p, user); }), kuota: kuota(find(DB, 'users', 'email', user.email) || {}), dimiliki: list.filter(function (p) { return lower(p.pemilik) === user.email && !T(p.arsip); }).length };
+      return { versi: VERSI, projects: list.map(function (p) { return ringkasProyek(DB, p, user); }), kuota: kuota(find(DB, 'users', 'email', user.email) || {}), dimiliki: list.filter(function (p) { return lower(p.pemilik) === user.email && !T(p.arsip); }).length };
     },
     projectSave: function (DB, r, user) {
       var row = r.row || {};
@@ -402,7 +403,7 @@ var Server = (function () {
       }));
       var tasks = by('tasks');
       return {
-        project: ringkasProyek(DB, p, user), myRole: pr, paket: paketProyek(DB, p),
+        versi: VERSI, project: ringkasProyek(DB, p, user), myRole: pr, paket: paketProyek(DB, p),
         faskes: by('faskes').filter(function (f) { return canSeeFaskes(user, pr, f.id); }), units: by('units'), periods: by('periods'),
         forms: forms, settings: kopProyek(DB, p), members: members, tasks: tasks,
         invites: Core.bisa(pr, 'kelola') ? by('invites').filter(function (i) { return !T(i.dipakai); }) : []

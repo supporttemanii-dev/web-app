@@ -1,7 +1,7 @@
 /* mock.js — MODE DEMO: adapter penyimpanan localStorage untuk Server (js/server.js).
  * Logika backend sama persis dengan Google Apps Script; hanya penyimpanannya yang berbeda. */
 const Mock = (() => {
-  const KEY = 'skm_demo_db_v6';
+  const KEY = 'skm_demo_db_v7';
   const DEMO_PW = 'demo1234';
   let db = null;
 
@@ -66,20 +66,20 @@ const Mock = (() => {
     const U = (email, nama, role, status, extra) => Object.assign({ email, nama, role, faskes_ids: [], aktif: status === 'disetujui', status, telepon: '', catatan: '', instansi: '', paket: '', kuota_proyek: '', paket_berakhir: '', minta: role, salt: email, pass_hash: h(DEMO_PW, email), harus_ganti: false, dibuat: now }, extra || {});
     d.users = [
       U('superadmin@demo.id', 'Super Admin', 'superadmin', 'disetujui'),
-      U('koordinator@demo.id', 'Koordinator Dinkes Kota Maju', 'koordinator', 'disetujui', { paket: 'wilayah', instansi: 'Dinas Kesehatan Kota Maju' }),
+      U('koordinator@demo.id', 'Koordinator Dinkes Kota Maju', 'koordinator', 'disetujui', { paket: 'enterprise', kuota_proyek: 10, instansi: 'Dinas Kesehatan Kota Maju' }),
       U('datamanager@demo.id', 'Data Manager', 'pengguna', 'disetujui'),
       U('enumerator@demo.id', 'Enumerator Lapangan', 'pengguna', 'disetujui'),
       U('kadinkes@demo.id', 'Kepala Dinas (Pengamat)', 'pengguna', 'disetujui'),
-      U('pkm.sejahtera@demo.id', 'dr. Ayu — Puskesmas Sejahtera', 'pengguna', 'menunggu', { minta: 'koordinator', paket: 'uji_coba', instansi: 'Puskesmas Sejahtera', telepon: '0812xxxx3333', catatan: 'Ingin mencoba paket gratis untuk SKM triwulan IV.' }),
+      U('pkm.sejahtera@demo.id', 'dr. Ayu — Puskesmas Sejahtera', 'pengguna', 'menunggu', { minta: 'koordinator', paket: 'puskesmas_inti', instansi: 'Puskesmas Sejahtera', telepon: '0812xxxx3333', catatan: 'SKM semester I 2027, ±250 responden, laporan inti + SPZI.' }),
       U('siti.perawat@demo.id', 'Siti Aminah', 'pengguna', 'menunggu', { minta: 'pengguna', telepon: '0812xxxx1111', catatan: 'Perawat Poli Umum, calon enumerator.' })
     ];
 
     /* Proyek 1 — SKM Puskesmas Kota Maju (534 respons) */
     const P1 = 'pj_kotamaju', P2 = 'pj_kia', P3 = 'pj_rsud';
     d.projects = [
-      { id: P1, nama: 'SKM Puskesmas Kota Maju — Semester II 2026', deskripsi: 'Survei Kepuasan Masyarakat instrumen standar PermenPAN-RB 14/2017 di 8 unit layanan.', pemilik: 'koordinator@demo.id', tahap: 'analisis', warna: '#0572b5', dashboard_publik: true, isi_publik: true, paket: 'wilayah', arsip: false, dibuat: '2026-06-20T08:00:00Z', diubah: now },
-      { id: P2, nama: 'Survei Pengalaman Pasien KIA', deskripsi: 'Contoh instrumen baru dengan skip logic: pertanyaan kehamilan hanya untuk perempuan 15–49 tahun, kolom hitung usia kehamilan & HPL.', pemilik: 'koordinator@demo.id', tahap: 'pengumpulan', warna: '#be185d', dashboard_publik: false, isi_publik: true, paket: 'wilayah', arsip: false, dibuat: '2026-10-01T08:00:00Z', diubah: now },
-      { id: P3, nama: 'SKM RSUD Kota Maju 2027', deskripsi: 'Persiapan survei tahunan rumah sakit.', pemilik: 'koordinator@demo.id', tahap: 'persiapan', warna: '#7c3aed', dashboard_publik: false, isi_publik: false, paket: 'wilayah', arsip: false, dibuat: now, diubah: now }
+      { id: P1, nama: 'SKM Puskesmas Kota Maju — Semester II 2026', deskripsi: 'Survei Kepuasan Masyarakat instrumen standar PermenPAN-RB 14/2017 di 8 unit layanan.', pemilik: 'koordinator@demo.id', tahap: 'analisis', warna: '#0572b5', dashboard_publik: true, isi_publik: true, paket: 'enterprise', arsip: false, dibuat: '2026-06-20T08:00:00Z', diubah: now },
+      { id: P2, nama: 'Survei Pengalaman Pasien KIA', deskripsi: 'Contoh instrumen baru dengan skip logic: pertanyaan kehamilan hanya untuk perempuan 15–49 tahun, kolom hitung usia kehamilan & HPL.', pemilik: 'koordinator@demo.id', tahap: 'pengumpulan', warna: '#be185d', dashboard_publik: false, isi_publik: true, paket: 'enterprise', arsip: false, dibuat: '2026-10-01T08:00:00Z', diubah: now },
+      { id: P3, nama: 'SKM RSUD Kota Maju 2027', deskripsi: 'Persiapan survei tahunan rumah sakit.', pemilik: 'koordinator@demo.id', tahap: 'persiapan', warna: '#7c3aed', dashboard_publik: false, isi_publik: false, paket: 'enterprise', arsip: false, dibuat: now, diubah: now }
     ];
     d.members = [
       { id: 'mb_1', project_id: P1, email: 'datamanager@demo.id', peran: 'datamanager', ditambah_oleh: 'koordinator@demo.id', dibuat: now },
@@ -125,8 +125,8 @@ const Mock = (() => {
       T(P3, 'Siapkan daftar unit layanan RSUD', 'koordinator@demo.id', 'belum', '2027-01-10')
     ];
     d.orders = [
-      { id: 'od_1', nama: 'dr. Bagus', instansi: 'RSUD Kabupaten Contoh', email: 'mutu@rsud-contoh.id', telepon: '0813xxxx4444', paket: 'enumerator', pesan: 'Butuh survei independen untuk akreditasi Maret 2027.', status: 'baru', catatan_admin: '', dibuat: now },
-      { id: 'od_2', nama: 'Kasubag Program', instansi: 'Dinkes Kabupaten Sentosa', email: 'program@dinkes-sentosa.id', telepon: '0812xxxx5555', paket: 'wilayah', pesan: '24 Puskesmas, mohon penawaran.', status: 'diproses', catatan_admin: 'Jadwalkan demo 5 Des', dibuat: now }
+      { id: 'od_1', nama: 'dr. Bagus', instansi: 'RSUD Kabupaten Contoh', email: 'mutu@rsud-contoh.id', telepon: '0813xxxx4444', paket: 'rumah_sakit', pesan: '[Perkiraan: 600 responden: Rp45–55 juta] Butuh survei independen untuk akreditasi Maret 2027.', status: 'baru', catatan_admin: '', dibuat: now },
+      { id: 'od_2', nama: 'Kasubag Program', instansi: 'Dinkes Kabupaten Sentosa', email: 'program@dinkes-sentosa.id', telepon: '0812xxxx5555', paket: 'enterprise', pesan: '24 Puskesmas, mohon penawaran.', status: 'diproses', catatan_admin: 'Jadwalkan demo 5 Des', dibuat: now }
     ];
     return d;
   }

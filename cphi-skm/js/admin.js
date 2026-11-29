@@ -195,7 +195,7 @@ const Admin = (() => {
     const S = M().settings;
     const st = initState(q);
     const yr = new Date().getFullYear();
-    const meta = { jenis_laporan: 'lengkap', jenis: 'periode', val: '1', tahun: yr, nomor: '', tanggal: fmt.today(), kota: S.kota || '', jabatan: 'Kepala ' + (S.instansi || ''), penandatangan: S.kepala_dinas || '', nip: S.nip_kepala_dinas || '', populasi: '' };
+    const meta = { jenis_laporan: (Master.data.paket || {}).laporan_lengkap === false ? 'ringkas' : 'lengkap', jenis: 'periode', val: '1', tahun: yr, nomor: '', tanggal: fmt.today(), kota: S.kota || '', jabatan: 'Kepala ' + (S.instansi || ''), penandatangan: S.kepala_dinas || '', nip: S.nip_kepala_dinas || '', populasi: '' };
     let built = null, aggCache = null;
     const draw = () => {
       const form = Master.form(st.form_id);
@@ -203,7 +203,7 @@ const Admin = (() => {
         <div class="card"><h3>1. Data survei</h3>
           <div class="field"><label>Survei</label><select class="inp" id="lp-form">${UI.opts(M().forms, st.form_id, 'id', 'judul')}</select></div>
           <div class="field"><label>Cakupan</label><select class="inp" id="lp-fk">${UI.opts(Master.myFaskes(), st.faskes_id, 'id', 'nama', Session.peran() === 'pemilik' ? 'Semua fasilitas' : 'Semua fasilitas saya')}</select></div>
-          <div class="field"><label>Jenis laporan</label><select class="inp" id="lp-jl"><option value="lengkap" ${meta.jenis_laporan === 'lengkap' ? 'selected' : ''}>Lengkap — narasi, analisis, pembahasan & daftar pustaka</option><option value="ringkas" ${meta.jenis_laporan === 'ringkas' ? 'selected' : ''}>Ringkas — format standar Bab I–V</option></select></div>
+          <div class="field"><label>Jenis laporan</label><select class="inp" id="lp-jl"><option value="lengkap" ${meta.jenis_laporan === 'lengkap' ? 'selected' : ''} ${(Master.data.paket || {}).laporan_lengkap === false ? 'disabled' : ''}>Lengkap — narasi, analisis, pembahasan & daftar pustaka${(Master.data.paket || {}).laporan_lengkap === false ? ' (paket Laporan Lengkap)' : ''}</option><option value="ringkas" ${meta.jenis_laporan === 'ringkas' ? 'selected' : ''}>Ringkas — format standar Bab I–V</option></select></div>
           <div class="field"><label>Periode laporan</label><select class="inp" id="lp-jenis">${[['periode', 'Sesuai periode survei'], ['bulan', 'Bulanan'], ['triwulan', 'Triwulan'], ['semester', 'Semester'], ['tahun', 'Tahunan'], ['custom', 'Rentang tanggal bebas']].map(o => `<option value="${o[0]}" ${meta.jenis === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select></div>
           <div class="row" id="lp-pv">${periodInputs()}</div>
         </div>
@@ -376,7 +376,7 @@ const Admin = (() => {
   let userTab = 'menunggu';
   function paketFields(u, pre) {
     const pk = u.paket || 'uji_coba';
-    return `<div class="pk-box" id="${pre}-pkbox"><div class="field"><label>Paket layanan</label><select class="inp" id="${pre}-pk">${Object.keys(Core.PAKET).map(k => `<option value="${k}" ${pk === k ? 'selected' : ''}>${esc(Core.PAKET[k].nama)}${u.minta === 'koordinator' && u.status === 'menunggu' && pk === k ? ' (diajukan)' : ''}</option>`).join('')}</select></div>
+    return `<div class="pk-box" id="${pre}-pkbox"><div class="field"><label>Paket layanan</label><select class="inp" id="${pre}-pk">${Object.keys(Core.PAKET).filter(k => !Core.PAKET[k].lama || k === pk).map(k => `<option value="${k}" ${pk === k ? 'selected' : ''}>${esc(Core.PAKET[k].nama)}${u.minta === 'koordinator' && u.status === 'menunggu' && pk === k ? ' (diajukan)' : ''}</option>`).join('')}</select></div>
       <div class="row" style="gap:8px"><div class="field grow"><label>Kuota proyek</label><input class="inp" type="number" min="0" id="${pre}-kq" value="${esc(u.kuota_proyek || '')}" placeholder="ikut paket"></div>
       <div class="field grow"><label>Berlaku s.d.</label><input class="inp" type="date" id="${pre}-exp" value="${esc(String(u.paket_berakhir || '').slice(0, 10))}"></div></div>
       <div class="help" id="${pre}-pkinfo"></div></div>`;
@@ -424,7 +424,7 @@ const Admin = (() => {
 
     function edit(u) {
       const baru = !u;
-      u = u || { role: 'koordinator', aktif: true, paket: 'mandiri' };
+      u = u || { role: 'koordinator', aktif: true, paket: 'puskesmas_inti' };
       const s = UI.sheet(`<div class="field"><label>Email</label><input class="inp" type="email" id="ue-e" value="${esc(u.email || '')}" ${baru ? '' : 'disabled'}></div>
         <div class="field"><label>Nama</label><input class="inp" id="ue-n" value="${esc(u.nama || '')}"></div>
         <div class="row" style="gap:8px"><div class="field grow"><label>Instansi</label><input class="inp" id="ue-i" value="${esc(u.instansi || '')}"></div><div class="field grow"><label>Nomor HP</label><input class="inp" id="ue-t" value="${esc(u.telepon || '')}"></div></div>

@@ -30,7 +30,7 @@ const App = {
     UI.netbar();
     window.addEventListener('hashchange', () => this.route());
     try { this.pubSettings = await API.call('publicSettings'); Theme.apply(this.pubSettings); await Store.put('cache', this.pubSettings, 'pubSettings'); }
-    catch (e) { this.pubSettings = (await Store.get('cache', 'pubSettings')) || {}; }
+    catch (e) { const c = await Store.get('cache', 'pubSettings').catch(() => null); this.pubSettings = c && typeof c === 'object' ? c : {}; }
     this.route();
     Sync.badge(); Sync.push();
   },
@@ -300,7 +300,7 @@ const Views = {
         <h3 style="margin-top:10px">${esc(u.nama || '')}</h3><div class="muted">${esc(u.email)}</div><div class="mt"><span class="chip">${esc(Core.ROLES[u.role])}</span>${u.role === 'koordinator' ? ` <span class="chip gray">${esc((u.kuota || {}).nama || '')}</span>` : ''}</div></div>
       <div class="list mt">
         ${Session.proj ? `<div class="li" id="p-sync"><div class="li-ico c8">${I('sync')}</div><div class="grow"><div class="li-t">Perbarui data proyek</div><div class="li-s">Form, fasilitas & unit untuk mode offline</div></div></div>` : ''}
-        <a class="li" href="#/paket/${(u.kuota || {}).paket === 'uji_coba' || !u.kuota ? 'mandiri' : u.kuota.paket}"><div class="li-ico c7">${I('gift')}</div><div class="grow"><div class="li-t">Paket layanan</div><div class="li-s">Lihat & bandingkan paket</div></div></a>
+        <a class="li" href="#/paket"><div class="li-ico c7">${I('gift')}</div><div class="grow"><div class="li-t">Paket layanan</div><div class="li-s">Lihat & bandingkan paket</div></div></a>
         <a class="li" href="#/antrean"><div class="li-ico c3">${I('clip')}</div><div class="grow li-t">Antrean offline</div><span class="badge hidden" data-qbadge></span></a>
         <div class="li" id="p-tour"><div class="li-ico c3">${I('help')}</div><div class="grow"><div class="li-t">Putar ulang semua tips</div><div class="li-s">Tur akan muncul lagi di setiap halaman</div></div></div>
         <label class="li switch" style="margin:0"><span class="li-ico c9">${I('eye')}</span><span class="grow li-t">Tampilkan tips otomatis</span><input type="checkbox" id="p-tauto" ${localStorage.getItem('skm_tour_mati') ? '' : 'checked'}></label>

@@ -9,7 +9,7 @@ Frontend (HTML/CSS/JS) di-host di **GitHub Pages**; data disimpan di **Google Sp
 
 | Fitur | Keterangan |
 |---|---|
-| **Beranda paket layanan** | Halaman depan menampilkan 5 paket: Uji Coba Gratis (30 hari), Fasilitas Mandiri (Rp5 jt/tahun), Fasilitas + Enumerator (Rp8 jt/survei), Wilayah/Dinkes (Rp100 jt/tahun), Enterprise. Setiap paket punya halaman detail: fitur, tabel batas paket, 3 use case, alur kerja, FAQ, tombol **Pesan paket** dan **Hubungi kami** (https://yayasan-pikat.org/) |
+| **Beranda paket layanan** | Halaman depan menampilkan paket layanan (lihat tarif 2027 di atas). Setiap paket punya halaman detail: fitur, tabel batas paket, 3 use case, alur kerja, FAQ, tombol **Pesan paket** dan **Hubungi kami** (https://yayasan-pikat.org/) |
 | **Workspace proyek (ala Trello/Asana)** | Setiap **Project Koordinator** membuat & mengelola proyeknya sendiri. Tampilan kartu atau **papan Kanban per tahap** (Persiapan → Pengumpulan → Analisis → Pelaporan → Selesai), seret-lepas di desktop |
 | **Anggota & undangan** | Koordinator menambah anggota via email atau **tautan undangan** (bisa dikirim lewat WhatsApp). Pendaftar lewat undangan langsung aktif & masuk proyek. Peran per proyek: Koordinator Proyek, Data Manager, Enumerator, Pengamat — satu akun bisa berbeda peran di proyek berbeda |
 | **Visibilitas proyek** | *Pengisian publik* dan *Dashboard publik* diatur terpisah per proyek. Proyek terbatas hanya bisa dibuka anggota |
@@ -18,6 +18,28 @@ Frontend (HTML/CSS/JS) di-host di **GitHub Pages**; data disimpan di **Google Sp
 | **Skip logic lengkap** | Tampil bersyarat (DAN/ATAU, 13 operator), logika bagian, lompat per pilihan & Ya/Tidak, "lanjut ke" per bagian, **akhiri survei** (skrining), **filter opsi**, **piping** `{id}`, **kolom hitung** (rumus: `jika`, `minggu_antara`, `tahun_antara`, `tambah_hari`, dsb.), aturan validasi antarjawaban, variabel konteks (fasilitas, unit, mode, tanggal, hari, jam), **pemeriksa logika** di Form Builder |
 | **Kop laporan per proyek** | Nama instansi & penandatangan laporan dapat diatur per proyek |
 | **Super Admin** | Menyetujui akun Koordinator + menetapkan paket/kuota/masa berlaku, mengelola pesanan paket, melihat semua proyek |
+
+## Yang baru di versi 2.2 — tarif 2027 & perbaikan
+
+**Paket & tarif 2027** (sumber: *Price List SKM Puskesmas 2027* dan *Usulan Tarif Survei Kepuasan Rumah Sakit 2027*; harga belum termasuk pajak):
+
+| Paket | Tarif |
+|---|---|
+| Uji Coba Gratis | Rp0 · 30 hari · maks. 50 respons |
+| SKM Puskesmas · Laporan Inti | 100–200 sampel Rp3,5 jt · 201–300 Rp4,5 jt · 301–400 Rp6,5 jt · >400 Rp7 jt |
+| SKM Puskesmas · Laporan Lengkap | 100–200 sampel Rp6 jt · 201–300 Rp7 jt · 301–400 Rp8 jt · >400 Rp10 jt |
+| Add-on Puskesmas | SKM Luar Gedung (<200) Rp2,5 jt · SPZI (<100) Rp1 jt · SK Pegawai (<100) Rp1 jt |
+| SKM Rumah Sakit (per periode) | ≤400 mulai Rp45 jt · 401–750 Rp45–55 jt · 751–1.000 Rp55–65 jt · 1.001–1.500 Rp65–80 jt · 1.501–2.000 Rp80–120 jt · >2.000 sesuai lingkup |
+| Kustom / Dinas Kesehatan | sesuai lingkup |
+
+- Setiap halaman paket memuat tabel tarif, cakupan laporan inti, ketentuan harga, dasar penetapan penawaran (RS), contoh penggunaan, dan **kalkulator perkiraan biaya** (dari jumlah sampel atau jumlah kunjungan → sampel Krejcie & Morgan, pilihan laporan & add-on). Perkiraan ikut terkirim bersama pesanan.
+- Paket *Laporan Inti* otomatis hanya bisa membuat laporan ringkas di aplikasi; laporan lengkap tersedia pada paket *Laporan Lengkap*, Rumah Sakit, dan Kustom.
+- Tarif mudah diubah di `js/paket-info.js` (tabel `TARIF`) dan batas fitur di `js/core.js` (`PAKET`). Paket lama (Mandiri, Enumerator, Wilayah) tetap dikenali untuk akun yang sudah memakainya, tetapi tidak lagi ditawarkan.
+
+**Perbaikan**
+- Galat *“Cannot read properties of undefined (reading 'panjang')”*: muncul bila frontend sudah versi baru tetapi Apps Script belum diperbarui. Aplikasi kini tetap berjalan dan menampilkan peringatan “Server Apps Script belum diperbarui”.
+- Pemuatan lebih cepat: beranda & halaman proyek tampil seketika dari data tersimpan di perangkat lalu diperbarui di latar; service worker memakai salinan cache bila jaringan > 4 detik.
+- Perbaikan cache lokal (IndexedDB) yang sebelumnya bisa mengembalikan data kosong yang keliru.
 
 ## Yang baru di versi 2.1 — mudah dipakai siapa saja
 

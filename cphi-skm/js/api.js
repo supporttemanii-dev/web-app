@@ -66,12 +66,20 @@ const Master = {
     } catch (e) {
       if (/akses|tidak ditemukan/i.test(e.message)) { Session.setProj(''); throw Object.assign(e, { noProject: true }); }
       const c = await Store.get('cache', ck);
-      if (c) { this.data = c; UI.toast('Mode offline: memakai data tersimpan'); }
+      if (c && c.project) { this.data = c; UI.toast('Mode offline: memakai data tersimpan'); }
       else throw e;
     }
     this.loaded = true; this.pid = pid; this.t = Date.now();
     Theme.apply(this.data.settings);
     return this.data;
+  },
+  /* Muat data proyek dari penyimpanan perangkat (tanpa menunggu server) */
+  async dariCache() {
+    const pid = Session.proj; if (!pid) return false;
+    const c = await Store.get('cache', 'master_' + (Session.user && Session.user.email) + '_' + pid).catch(() => null);
+    if (!c || !c.project || !Array.isArray(c.forms)) return false;
+    this.data = c; this.loaded = true; this.pid = pid; this.t = 0; Theme.apply(c.settings);
+    return true;
   },
   faskes(id) { return this.data.faskes.find(f => f.id === id); },
   faskesName(id) { const f = this.faskes(id); return f ? f.nama : (id || '-'); },
