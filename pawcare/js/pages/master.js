@@ -77,7 +77,7 @@
     shell('dinas', PC.skeleton(2));
     const from = q.from || PC.today(-30), to = q.to || PC.today();
     const r = await PC.mapi('master.dinas', { from, to });
-    $('.page').innerHTML = `<div class="row mb"><input class="input" type="date" id="from" value="${from}"><input class="input" type="date" id="to" value="${to}"><button class="btn" id="go">Tampilkan</button></div>
+    $('.page').innerHTML = `<div class="filters"><input class="input" type="date" id="from" value="${from}"><input class="input" type="date" id="to" value="${to}"><button class="btn" id="go">Tampilkan</button></div>
       <div class="card tbl-wrap"><table class="tbl"><tr><th>Kota server</th><th>Kota pemilik</th><th>Spesies</th><th>Kode</th><th class="num">Kasus</th></tr>${r.rows.map(x => `<tr><td>${esc(PC.shardCity(x.shard))}</td><td>${esc(x.city)}</td><td>${esc(x.species)}</td><td>${esc(x.code)}</td><td class="num">${x.cases}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Tidak ada kasus.</td></tr>'}</table></div>
       <div class="card mt"><h3 class="mb">Vaksinasi rabies tercatat</h3>${Object.entries(r.rabiesVaccinations).map(([k, v]) => `<div class="row between small"><span>${esc(k)}</span><b>${v}</b></div>`).join('') || '<p class="muted small">Belum ada.</p>'}</div>
       ${r.shards.some(s => !s.ok) ? `<div class="notice bad mt">Kota tidak terjangkau: ${r.shards.filter(s => !s.ok).map(s => esc(s.code)).join(', ')}</div>` : ''}

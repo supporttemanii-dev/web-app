@@ -48,6 +48,8 @@ Ekspansi ke luar Bali dengan 1 akun Google per kota: **[docs/MULTICITY.md](docs/
 | Pertumbuhan | Membership, event, artikel, adopsi, hilang & temu, asuransi, cek gejala (termasuk panduan gigitan/rabies), darurat 24 jam | Event, profil publik, rating | Banner, artikel, voucher, membership |
 | Pemerintah | — | — | Laporan agregat zoonosis untuk Dinas (CSV) |
 
+Tampilan responsif diuji otomatis di 9 ukuran layar, dari HP 320px (iPhone SE generasi 1) sampai desktop 1440px: tidak ada elemen terpotong, menumpuk, atau tertutup bar bawah. Kolom isian memakai huruf 16px agar iPhone tidak zoom otomatis, dan area notch/poni layar diperhitungkan.
+
 Wilayah layanan: 9 kabupaten/kota Bali (atur di `REGIONS`, `js/config.js`). Tema warna: ungu/indigo (`css/app.css`, variabel `--brand`).
 
 ## Struktur repo
@@ -73,6 +75,7 @@ npm test                          # 138 pemeriksaan satu server + 77 lintas kota
 node tools/dev-server.js          # http://localhost:8080 — backend lewat emulator Node
 MULTI=1 node tools/dev-server.js  # master + Denpasar + Makassar, command center di #/master
 node tools/build-demo.js          # WAJIB setelah mengubah backend/: perbarui js/demo/backend.js
+python3 tools/responsive_audit.py # audit tampilan di 9 ukuran layar (320px–1440px); butuh: python3 -m http.server 8090
 ```
 
 CI (GitHub Actions) menjalankan semua tes dan memeriksa `js/demo/backend.js` selalu sesuai `backend/`.

@@ -346,7 +346,7 @@
   }, PR);
 
   route('/p/report', async (p, q) => {
-    PC.render({ title: 'Laporan', back: '#/p/home', nav: 'pmenu', html: `<div class="page"><div class="row mb"><input class="input" type="date" id="from" value="${q.from || PC.today(-30)}"><input class="input" type="date" id="to" value="${q.to || PC.today()}"><button class="btn" id="go">Tampilkan</button></div><div id="rp">${PC.skeleton(3)}</div></div>` });
+    PC.render({ title: 'Laporan', back: '#/p/home', nav: 'pmenu', html: `<div class="page"><div class="filters"><input class="input" type="date" id="from" value="${q.from || PC.today(-30)}"><input class="input" type="date" id="to" value="${q.to || PC.today()}"><button class="btn" id="go">Tampilkan</button></div><div id="rp">${PC.skeleton(3)}</div></div>` });
     $('#go').onclick = () => { location.hash = `#/p/report?from=${$('#from').value}&to=${$('#to').value}`; };
     const r = await api('partner.report', { from: $('#from').value, to: $('#to').value });
     const days = Object.keys(r.daily).sort(); const max = Math.max(1, ...Object.values(r.daily));
