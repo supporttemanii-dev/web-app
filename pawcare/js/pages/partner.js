@@ -3,12 +3,11 @@
   const { esc, icon, api, $, $$, rp, route } = PC;
   const PR = { role: ['partner'] };
   const me = () => PC.state.user.partner || {};
-  const isMedic = () => ['vet', 'clinic'].indexOf(me().type) >= 0;
+  const isMedic = () => PC.hasType(me(), ['vet', 'clinic']);
 
   async function refreshMe() {
     const r = await api('partners.me');
-    PC.state.user.partner = r.partner;
-    PC.LS.set('user', PC.state.user);
+    PC.storePartner(r.partner);
     return r;
   }
 
@@ -20,21 +19,22 @@
     const [wallet, bookings, consults] = await Promise.all([
       api('wallet.summary'),
       api('bookings.partnerList', { date: PC.today() }),
-      isMedic() ? api('consult.mine', { status: 'waiting' }) : Promise.resolve([])
+      isMedic() ? api('consult.mine', { status: 'waiting' }).catch(() => []) : Promise.resolve([])
     ]);
     const verified = PC.bool(p.verified);
     $('#ph').innerHTML = `
-      ${verified ? '' : `<div class="notice mb">${icon('shield', 18)}<div><b>Menunggu verifikasi admin</b><p class="small mt">Lengkapi nomor SIP/izin, unggah dokumen, dan data rekening di <a href="#/p/profile">Profil</a>. Setelah diverifikasi, layananmu tampil di aplikasi.</p></div></div>`}
-      <div class="card row">${PC.avatar(p.name, p.photo, 'lg sq')}<div class="grow"><h2>${esc(p.name)}</h2><p class="small muted">${esc(PC.PTYPE[p.type])} · ${esc(p.city || '')}</p><p class="small">${PC.stars(p.rating, p.ratingCount)}</p></div>
-        ${p.type === 'vet' || (p.type === 'clinic' && Number(p.chatPrice) > 0) ? `<label class="center" style="cursor:pointer"><input type="checkbox" id="onl" ${PC.bool(p.online) ? 'checked' : ''} ${verified ? '' : 'disabled'} style="width:22px;height:22px;accent-color:var(--ok)"><p class="tiny bold" id="onlt">${PC.bool(p.online) ? 'Online' : 'Offline'}</p></label>` : ''}</div>
+      ${verified ? '' : p.onboardingStatus === 'submitted' ? `<a class="notice info mb" href="#/p/onboarding?s=kirim" style="color:inherit">${icon('shield', 18)}<div><b>Data sedang ditinjau admin</b><p class="small mt">Biasanya 1–3 hari kerja. Sambil menunggu, atur layanan & jadwal.</p></div></a>` : `<a class="notice ${p.onboardingStatus === 'revision' ? 'bad' : ''} mb" href="#/p/onboarding" style="color:inherit">${icon('shield', 18)}<div><b>${p.onboardingStatus === 'revision' ? 'Ada data yang perlu diperbaiki' : 'Lengkapi data legal untuk verifikasi'}</b><p class="small mt">Foto profil, identitas, izin (SIP DRH / NIB / izin obat hewan sesuai jenis layanan), dan rekening pencairan. Ketuk untuk melanjutkan →</p></div></a>`}
+      <div class="card row">${PC.avatar(p.name, p.photo, 'lg sq')}<div class="grow"><h2>${esc(p.name)}</h2><p class="small muted">${esc(PC.ptypeLabel(p))} · ${esc(p.city || '')}</p><p class="small">${PC.stars(p.rating, p.ratingCount)}</p></div>
+        ${isMedic() && Number(p.chatPrice) > 0 ? `<label class="center" style="cursor:pointer"><input type="checkbox" id="onl" ${PC.bool(p.online) ? 'checked' : ''} ${verified ? '' : 'disabled'} style="width:22px;height:22px;accent-color:var(--ok)"><p class="tiny bold" id="onlt">${PC.bool(p.online) ? 'Online' : 'Offline'}</p></label>` : ''}</div>
       <div class="grid3 mt"><div class="card stat"><span>Jadwal hari ini</span><b>${bookings.length}</b></div><div class="card stat"><span>Saldo tersedia</span><b class="small">${rp(wallet.available)}</b></div><div class="card stat"><span>Ditahan</span><b class="small">${rp(wallet.held)}</b></div></div>
       ${consults.length ? `<div class="section"><div class="section-head"><h3>Chat menunggu (${consults.length})</h3><a href="#/p/consults">Semua</a></div>${consults.slice(0, 3).map(c => `<a class="card click row" href="#/p/consults/${c.id}" style="color:inherit"><span class="dot" style="background:var(--accent)"></span><div class="grow"><b class="small">${esc(c.petName)} · ${esc(c.ownerName)}</b><p class="tiny muted ellipsis">${esc(c.complaint)}</p></div>${PC.badge(c.status)}</a>`).join('')}</div>` : ''}
       <div class="section"><div class="section-head"><h3>Antrean hari ini</h3><a href="#/p/bookings">Semua jadwal</a></div>${bookings.length ? bookings.map(bookingRow).join('') : '<p class="muted small">Belum ada jadwal hari ini.</p>'}</div>
       <div class="section quick">
         ${isMedic() ? `<a href="#/p/patients"><span class="ic">${icon('doc')}</span>Pasien & RME</a><a href="#/p/walkin"><span class="ic">${icon('plus')}</span>Walk-in</a>` : ''}
         <a href="#/p/services"><span class="ic">${icon('cal')}</span>Layanan & jadwal</a>
-        ${['shop', 'clinic', 'vet'].indexOf(p.type) >= 0 ? `<a href="#/p/products"><span class="ic">${icon('bag')}</span>Produk & stok</a><a href="#/p/orders"><span class="ic">${icon('store')}</span>Pesanan toko</a>` : ''}
-        ${p.type === 'lab' || p.type === 'clinic' ? `<a href="#/p/labs"><span class="ic">${icon('flask')}</span>Order lab</a>` : ''}
+        ${isMedic() ? `<a href="#/p/scan"><span class="ic">${icon('scan')}</span>Pindai ID hewan</a>` : ''}
+        ${PC.hasType(p, ['shop', 'pharmacy', 'clinic', 'vet']) ? `<a href="#/p/products"><span class="ic">${icon('bag')}</span>Produk & stok</a><a href="#/p/orders"><span class="ic">${icon('store')}</span>Pesanan toko</a>` : ''}
+        ${PC.hasType(p, ['lab', 'clinic']) ? `<a href="#/p/labs"><span class="ic">${icon('flask')}</span>Order lab</a>` : ''}
         <a href="#/p/report"><span class="ic">${icon('chart')}</span>Laporan</a><a href="#/p/events"><span class="ic">${icon('gift')}</span>Event</a>
       </div>`;
     if ($('#onl')) $('#onl').onchange = async e => { try { await api('partners.setOnline', { online: e.target.checked }); $('#onlt').textContent = e.target.checked ? 'Online' : 'Offline'; PC.toast(e.target.checked ? 'Kamu online, siap menerima chat' : 'Kamu offline', 'ok'); } catch (err) { e.target.checked = !e.target.checked; } };
@@ -119,7 +119,7 @@
     PC.render({ title: 'Pasien walk-in', back: true, nav: 'pbookings', html: `<div class="page"><div class="notice info mb">Pasien yang datang langsung dicatat tanpa komisi platform. Pembayaran tunai/QRIS diterima klinik. Rekam medis tetap tersimpan di RME-H pemilik.</div><form class="card" id="f"></form></div>` });
     const svcs = (await api('services.mine')).filter(s => PC.bool(s.active));
     $('#f').innerHTML = PC.fields([
-      { name: 'shareCode', label: 'Kode hewan (jika pemilik sudah punya aplikasi)', placeholder: 'mis. AB12CD34', help: 'Kosongkan untuk pasien baru' },
+      { name: 'shareCode', label: 'Nomor ID hewan (14 digit dari kartu ID, jika sudah punya)', placeholder: '5171 1 2612 0001 3', inputmode: 'numeric', help: 'Kosongkan untuk pasien baru: nomor ID dibuat otomatis.' },
       { name: 'ownerName', label: 'Nama pemilik' }, { name: 'ownerPhone', label: 'No. HP pemilik', type: 'tel' }, { name: 'ownerEmail', label: 'Email pemilik (opsional, untuk akses aplikasi)', type: 'email' },
       { name: 'petName', label: 'Nama hewan' }, { name: 'species', label: 'Spesies', type: 'select', options: PC.SPECIES }, { name: 'breed', label: 'Ras' }, { name: 'weightKg', label: 'Berat (kg)', type: 'number', step: '0.01' },
       { name: 'serviceId', label: 'Layanan', type: 'select', options: [['', '-']].concat(svcs.map(s => [s.id, s.name + ' · ' + rp(s.price)])) },
@@ -130,12 +130,53 @@
   }, PR);
 
   /* -------------------------- Konsultasi chat -------------------------- */
+  /** Bunyi & getar saat ada tawaran konsultasi baru. */
+  const alertNew = () => {
+    try { if (navigator.vibrate) navigator.vibrate([180, 80, 180]); } catch (e) { }
+    try {
+      const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
+      const ctx = PC._actx || (PC._actx = new A()); const o = ctx.createOscillator(), g = ctx.createGain();
+      o.connect(g); g.connect(ctx.destination); o.frequency.value = 880; g.gain.setValueAtTime(0.0001, ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.5);
+      o.start(); o.stop(ctx.currentTime + 0.5);
+    } catch (e) { }
+  };
+
   route('/p/consults', async (p, q) => {
     const t = q.t || 'waiting';
-    PC.render({ title: 'Konsultasi', nav: 'pconsults', html: `<div class="tabs">${[['waiting', 'Menunggu'], ['active', 'Berlangsung'], ['done', 'Selesai']].map(x => `<a class="tab ${x[0] === t ? 'on' : ''}" href="#/p/consults?t=${x[0]}">${x[1]}</a>`).join('')}</div><div class="page" id="cl">${PC.skeleton(3)}</div>` });
-    const rows = await api('consult.mine', { status: t });
-    $('#cl').innerHTML = rows.length ? rows.map(c => `<a class="card click" href="#/p/consults/${c.id}" style="display:block;color:inherit"><div class="row between"><b class="small">${esc(c.petName)} (${esc(c.petSpecies)}) · ${esc(c.ownerName)}</b>${PC.badge(c.status)}</div><p class="small mt">${esc(c.complaint)}</p><p class="tiny muted mt">${PC.datetime(c.createdAt)} · ${rp(c.amount)}${c.parentId ? ' · lanjutan gratis' : ''}</p></a>`).join('') : PC.empty('chat', 'Tidak ada konsultasi', t === 'waiting' ? 'Aktifkan status Online di Beranda agar pemilik bisa memilihmu.' : '');
-    if (t === 'waiting') { const tm = setTimeout(() => location.reload(), 20000); PC.onLeave(() => clearTimeout(tm)); }
+    PC.render({ title: 'Konsultasi', nav: 'pconsults', html: `<div class="tabs">${[['waiting', 'Antrean'], ['active', 'Berlangsung'], ['done', 'Selesai']].map(x => `<a class="tab ${x[0] === t ? 'on' : ''}" href="#/p/consults?t=${x[0]}">${x[1]}</a>`).join('')}</div><div class="page" id="cl">${PC.skeleton(3)}</div>` });
+    const row = c => `<a class="card click" href="#/p/consults/${c.id}" style="display:block;color:inherit"><div class="row between"><b class="small">${esc(c.petName)} (${esc(c.petSpecies)}) · ${esc(c.ownerName)}</b>${PC.badge(c.status)}</div><p class="small mt">${esc(c.complaint)}</p><p class="tiny muted mt">${PC.datetime(c.createdAt)} · ${rp(c.amount)}${c.parentId ? ' · lanjutan gratis' : ''}${c.takenOver ? ' · diambil alih' : ''}</p></a>`;
+    if (t !== 'waiting') {
+      const rows = await api('consult.mine', { status: t });
+      $('#cl').innerHTML = rows.length ? rows.map(row).join('') : PC.empty('chat', 'Tidak ada konsultasi', '');
+      return;
+    }
+    let known = null, timer = null, ends = {};
+    PC.onLeave(() => { clearTimeout(timer); clearInterval(cd); });
+    const cd = setInterval(() => $$('[data-end]').forEach(el => { const s = Math.max(0, Math.ceil((Number(el.dataset.end) - Date.now()) / 1000)); el.textContent = s + ' dtk'; el.closest('.offer') && el.closest('.offer').style.setProperty('--p', (s / (PC.state.settings.dispatchSeconds || 30)).toFixed(3)); if (!s) { clearTimeout(timer); load(); } }), 500);
+    const load = async () => {
+      let qd;
+      try { qd = await api('consult.queue', {}, { silent: true }); } catch (e) { timer = setTimeout(load, 8000); return; }
+      const ids = qd.offers.concat(qd.open).map(c => c.id);
+      if (known && ids.some(id => known.indexOf(id) < 0)) alertNew();
+      known = ids;
+      qd.offers.forEach(c => { if (!ends[c.id]) ends[c.id] = Date.now() + (c.offerSecondsLeft || 0) * 1000; });
+      if (!$('#cl')) return;
+      const offerCard = c => `<div class="card offer" style="--p:1"><div class="row between"><b class="small">${esc(c.petName)} (${esc(c.petSpecies)}) · ${esc(c.ownerName)}</b><span class="badge warn" data-end="${ends[c.id]}">${c.offerSecondsLeft} dtk</span></div><p class="small mt">${esc(c.complaint)}</p><p class="tiny muted mt">${rp(Number(c.amount) + Number(c.discount || 0))}${c.parentId ? ' · lanjutan gratis' : ''}</p><div class="grid2 mt"><button class="btn" data-acc="${c.id}">Terima</button><button class="btn line" data-dec="${c.id}">Tolak</button></div></div>`;
+      const openCard = c => `<div class="card"><div class="row between"><b class="small">${esc(c.petName)} (${esc(c.petSpecies)})</b><span class="badge">${c.mode === 'any' ? 'Dokter mana saja' : 'Diambil alih'}</span></div><p class="small mt">${esc(c.complaint)}</p><p class="tiny muted mt">${PC.datetime(c.broadcastAt || c.createdAt)} · ${rp(Number(c.amount) + Number(c.discount || 0))}${c.requestedName ? ' · awalnya untuk ' + esc(c.requestedName) : ''}</p><div class="row mt"><a class="btn sm line" href="#/p/consults/${c.id}">Lihat</a><button class="btn sm" data-acc="${c.id}" style="flex:1">${icon('bolt', 14)} Ambil</button></div></div>`;
+      $('#cl').innerHTML = `${qd.online ? '' : `<a class="notice mb" href="#/p/home" style="color:inherit">${icon('siren', 18)}<div><b>Kamu sedang offline</b><p class="small mt">Hanya tawaran untukmu yang tampil. Aktifkan Online di Beranda untuk menerima konsultasi terbuka.</p></div></a>`}
+        ${qd.active.length ? `<div class="section"><div class="section-head"><h3>Sedang berlangsung</h3></div>${qd.active.map(row).join('')}</div>` : ''}
+        <div class="section"><div class="section-head"><h3>Untuk Anda</h3><span class="tiny muted">respons ≤ ${PC.state.settings.dispatchSeconds || 30} detik</span></div>${qd.offers.length ? qd.offers.map(offerCard).join('') : '<p class="small muted">Belum ada pasien yang memilih Anda.</p>'}</div>
+        <div class="section"><div class="section-head"><h3>Terbuka — siapa cepat dia dapat</h3></div>${qd.open.length ? qd.open.map(openCard).join('') : '<p class="small muted">Tidak ada konsultasi terbuka.</p>'}</div>
+        ${qd.scheduled.length ? `<div class="section"><div class="section-head"><h3>Terjadwal untuk Anda</h3></div>${qd.scheduled.map(c => `<div class="card"><div class="row between"><b class="small">${esc(c.petName)} · ${esc(c.ownerName)}</b><span class="badge">${PC.datetime(c.scheduledAt)}</span></div><p class="small mt">${esc(c.complaint)}</p></div>`).join('')}</div>` : ''}`;
+      $$('[data-acc]').forEach(b => b.onclick = () => PC.busy(b, async () => {
+        try { await api('consult.accept', { id: b.dataset.acc }, { silent: true }); location.hash = '#/p/consults/' + b.dataset.acc; }
+        catch (e) { PC.toast(/diambil|akses/.test(e.message) ? 'Sudah diambil dokter lain' : e.message, 'bad'); clearTimeout(timer); load(); }
+      }));
+      $$('[data-dec]').forEach(b => b.onclick = () => PC.busy(b, async () => { await api('consult.decline', { id: b.dataset.dec }); clearTimeout(timer); load(); }));
+      timer = setTimeout(load, 5000);
+    };
+    load();
   }, PR);
 
   route('/p/consults/:id', p => PC.chatRoom(p.id, true), PR);
@@ -175,22 +216,15 @@
   };
 
   /* --------------------------- Pasien & RME --------------------------- */
-  route('/p/patients', () => {
-    PC.render({ title: 'Pasien & rekam medis', back: '#/p/home', nav: 'pmenu', html: `<div class="page"><div class="card"><p class="small muted">Masukkan kode hewan dari aplikasi pemilik (tab Akses) atau dari reservasi.</p><div class="row mt"><input class="input code" id="code" placeholder="KODE HEWAN" style="font-size:16px;letter-spacing:2px"><button class="btn" id="go">Buka</button></div></div><div id="out"></div></div>` });
-    $('#go').onclick = e => PC.busy(e.target, async () => {
-      const r = await api('pets.byShareCode', { code: $('#code').value });
-      if (r.locked) $('#out').innerHTML = `<div class="card mt">${PC.avatar(r.pet.name, r.pet.photo)}<b class="mt" style="display:block">${esc(r.pet.name)}</b><div class="notice mt">${esc(r.message)}</div></div>`;
-      else location.hash = '#/p/patients/' + r.pet.id;
-    });
-  }, PR);
+  route('/p/patients', () => location.replace('#/p/scan'), PR);
 
   route('/p/patients/:id', async (p) => {
     PC.render({ title: 'Rekam medis', back: true, nav: 'pmenu', html: `<div id="rm">${PC.skeleton(4)}</div>` });
     const d = await api('pets.get', { id: p.id });
     const pet = d.pet;
-    $('#rm').innerHTML = `<div class="card" style="border-radius:0"><div class="row">${PC.avatar(pet.name, pet.photo, 'lg')}<div class="grow"><h2>${esc(pet.name)}</h2><p class="small muted">${esc(pet.species)} ${esc(pet.breed || '')} · ${esc(pet.sex || '')} · ${esc(pet.age || '')} · ${pet.weightKg || '-'} kg</p><p class="small">Pemilik: ${esc(pet.owner.name)} · ${esc(pet.owner.phone || '')}</p></div></div>
+    $('#rm').innerHTML = `<div class="card" style="border-radius:0"><div class="row">${PC.avatar(pet.name, pet.photo, 'lg')}<div class="grow"><h2>${esc(pet.name)}</h2><p class="small muted">${esc(pet.species)} ${esc(pet.breed || '')} · ${esc(pet.sex || '')} · ${esc(pet.age || '')} · ${pet.weightKg || '-'} kg</p><p class="small">Pemilik: ${esc(pet.owner.name)} · ${esc(pet.owner.phone || '')}</p><p class="tiny muted mono">ID ${esc(PC.petNo(pet.shareCode))}</p></div></div>
       ${pet.allergies ? `<div class="notice bad mt">Alergi: ${esc(pet.allergies)}</div>` : ''}${pet.chronic ? `<div class="notice mt">Kronis: ${esc(pet.chronic)}</div>` : ''}${pet.behaviorNotes ? `<p class="small mt">Perilaku: ${esc(pet.behaviorNotes)}</p>` : ''}</div>
-      <div class="page"><div class="grid2"><button class="btn" id="addrec">${icon('plus', 16)} Catatan SOAP</button><button class="btn ghost" id="addrx">${icon('doc', 16)} E-resep</button><button class="btn ghost" id="addvax">${icon('syringe', 16)} Vaksin</button><button class="btn ghost" id="addinp">${icon('bed', 16)} Rawat inap</button></div>
+      <div class="page">${isMedic() ? '' : '<div class="notice info mb small">Mode lihat: hanya dokter hewan/klinik yang dapat menulis rekam medis.</div>'}<div class="grid2 ${isMedic() ? '' : 'hidden'}"><button class="btn" id="addrec">${icon('plus', 16)} Catatan SOAP</button><button class="btn ghost" id="addrx">${icon('doc', 16)} E-resep</button><button class="btn ghost" id="addvax">${icon('syringe', 16)} Vaksin</button><button class="btn ghost" id="addinp">${icon('bed', 16)} Rawat inap</button></div>
       <div class="section"><div class="section-head"><h3>Riwayat</h3></div><div class="timeline">${d.records.map(r => `<div class="tl-item">${PC.recordCard(r)}${!PC.bool(r.locked) || true ? `<button class="linkbtn tiny" data-add="${r.id}">+ addendum</button>` : ''}</div>`).join('') || '<p class="muted small">Belum ada catatan.</p>'}</div></div>
       <div class="section"><div class="section-head"><h3>Vaksin & parasit</h3></div>${d.vaccines.map(v => `<p class="small">${esc(v.name)} · ${PC.date(v.date)} · ${esc(v.partnerName || 'pemilik')}${v.nextDue ? ' → ' + PC.date(v.nextDue) : ''}</p>`).join('') || '<p class="muted small">Belum ada.</p>'}</div>
       <div class="section"><div class="section-head"><h3>Berat badan</h3></div><div class="card">${PC.lineChart(d.weights.map(w => ({ x: PC.date(w.date).replace(/ \d{4}$/, ''), y: Number(w.weightKg) })).slice(-10), 'kg')}</div></div>
@@ -361,18 +395,17 @@
     PC.render({ title: 'Profil mitra', back: '#/p/menu', nav: 'pmenu', html: `<div class="page"><form class="card" id="f">${PC.skeleton(3)}</form></div>` });
     const r = await refreshMe();
     const p = r.partner;
-    $('#f').innerHTML = `<h3 class="mb">Info publik</h3>${PC.fields([{ name: 'photo', label: 'Foto / logo', type: 'file' }, { name: 'name', label: 'Nama praktik', required: true }, { name: 'bio', label: 'Deskripsi', type: 'textarea' }, { name: 'city', label: 'Kota' }, { name: 'address', label: 'Alamat', type: 'textarea' }, { name: 'lat', label: 'Latitude (untuk fitur terdekat)', type: 'number', step: 'any' }, { name: 'lng', label: 'Longitude', type: 'number', step: 'any' }, { name: 'phone', label: 'Telepon' }, { name: 'specialties', label: 'Keahlian (pisahkan koma)', placeholder: 'kucing, kulit, bedah' }, { name: 'species', label: 'Spesies dilayani (pisahkan koma)' }, { name: 'open24h', label: 'Buka 24 jam (tampil di menu darurat)', type: 'checkbox' }, { name: 'homeVisit', label: 'Melayani kunjungan ke rumah', type: 'checkbox' }, (p.type === 'vet' || p.type === 'clinic') ? { name: 'chatPrice', label: 'Tarif chat dokter (Rp, 0 = tidak menerima chat)', type: 'number' } : null], p)}
-      <h3 class="mt2 mb">Legalitas</h3>${PC.fields([{ name: 'licenseNo', label: 'Nomor SIP dokter hewan / izin usaha' }, { name: 'licenseFile', label: 'Unggah dokumen izin (rahasia, hanya admin)', type: 'file', accept: 'application/pdf,image/*', private: true }], p)}${p.licenseFileId ? '<p class="tiny muted">Dokumen sudah diunggah.</p>' : ''}
-      <h3 class="mt2 mb">Rekening pencairan</h3>${PC.fields([{ name: 'bankName', label: 'Bank' }, { name: 'bankAccount', label: 'No. rekening' }, { name: 'bankHolder', label: 'Atas nama' }], p)}
-      <button class="btn block">Simpan</button><p class="tiny muted mt">Mengubah nomor izin akan memicu verifikasi ulang oleh admin.</p>`;
-    $('#f').onsubmit = e => { e.preventDefault(); PC.busy($('#f .btn'), async () => { const d = await PC.readForm($('#f')); if (d.licenseFileId) d.licenseFileId = d.licenseFileId; delete d.licenseFile; await api('partners.update', d); await refreshMe(); PC.toast('Profil tersimpan', 'ok'); }); };
+    $('#f').innerHTML = `<h3 class="mb">Info publik</h3>${PC.fields([{ name: 'photo', label: 'Foto / logo', type: 'file' }, { name: 'name', label: 'Nama praktik', required: true }, { name: 'bio', label: 'Deskripsi', type: 'textarea' }, { name: 'city', label: 'Kota' }, { name: 'address', label: 'Alamat', type: 'textarea' }, { name: 'lat', label: 'Latitude (untuk fitur terdekat)', type: 'number', step: 'any' }, { name: 'lng', label: 'Longitude', type: 'number', step: 'any' }, { name: 'phone', label: 'Telepon' }, { name: 'specialties', label: 'Keahlian (pisahkan koma)', placeholder: 'kucing, kulit, bedah' }, { name: 'species', label: 'Spesies dilayani (pisahkan koma)' }, { name: 'open24h', label: 'Buka 24 jam (tampil di menu darurat)', type: 'checkbox' }, { name: 'homeVisit', label: 'Melayani kunjungan ke rumah', type: 'checkbox' }, isMedic() ? { name: 'chatPrice', label: 'Tarif chat dokter (Rp, 0 = tidak menerima chat)', type: 'number' } : null], p)}
+      <a class="list-item mt2" href="#/p/onboarding" style="color:inherit"><span style="color:var(--brand)">${icon('shield', 20)}</span><span class="grow"><b class="small">Data legal, izin & rekening</b><span class="tiny muted" style="display:block">SIP DRH, NIB, NPWP, rekening pencairan · diverifikasi admin</span></span>${PC.badge(PC.bool(p.verified) ? 'verified' : p.onboardingStatus || 'draft')}</a>
+      <button class="btn block mt">Simpan</button>`;
+    $('#f').onsubmit = e => { e.preventDefault(); PC.busy($('#f .btn'), async () => { const d = await PC.readForm($('#f')); await api('partners.update', d); await refreshMe(); PC.toast('Profil tersimpan', 'ok'); }); };
   }, PR);
 
   route('/p/menu', () => {
     const p = me();
     const item = (href, ic, label) => `<a class="list-item" href="${href}" style="color:inherit"><span style="color:var(--brand)">${icon(ic, 20)}</span><span class="grow">${label}</span><span class="chev">${icon('chev', 16)}</span></a>`;
     PC.render({
-      title: 'Menu', nav: 'pmenu', html: `<div class="page"><div class="card">${item('#/p/profile', 'store', 'Profil & legalitas')}${item('#/p/services', 'cal', 'Layanan & jadwal')}${isMedic() ? item('#/p/patients', 'doc', 'Pasien & rekam medis') + item('#/p/walkin', 'plus', 'Pasien walk-in') : ''}${['shop', 'clinic', 'vet'].indexOf(p.type) >= 0 ? item('#/p/products', 'bag', 'Produk & stok') + item('#/p/orders', 'store', 'Pesanan toko') : ''}${p.type === 'lab' || p.type === 'clinic' ? item('#/p/labs', 'flask', 'Order lab') : ''}${item('#/p/events', 'gift', 'Event')}${item('#/p/report', 'chart', 'Laporan')}${item('#/p/wallet', 'wallet', 'Dompet')}</div>
+      title: 'Menu', nav: 'pmenu', html: `<div class="page"><div class="card">${item('#/p/profile', 'store', 'Profil publik')}${item('#/p/onboarding', 'shield', 'Data legal & verifikasi')}${item('#/p/services', 'cal', 'Layanan & jadwal')}${item('#/p/scan', 'scan', 'Pindai kartu ID hewan')}${isMedic() ? item('#/p/patients', 'doc', 'Pasien & rekam medis') + item('#/p/walkin', 'plus', 'Pasien walk-in') : ''}${PC.hasType(p, ['shop', 'pharmacy', 'clinic', 'vet']) ? item('#/p/products', 'bag', 'Produk & stok') + item('#/p/orders', 'store', 'Pesanan toko') : ''}${PC.hasType(p, ['lab', 'clinic']) ? item('#/p/labs', 'flask', 'Order lab') : ''}${item('#/p/events', 'gift', 'Event')}${item('#/p/report', 'chart', 'Laporan')}${item('#/p/wallet', 'wallet', 'Dompet')}</div>
       <div class="card mt">${item('#/account/profile', 'user', 'Akun saya')}${item('#/account/password', 'lock', 'Ubah password')}${item('#/help', 'chat', 'Bantuan')}<a class="list-item" id="inst" style="color:inherit;cursor:pointer"><span style="color:var(--brand)">${icon('plus', 20)}</span><span class="grow">Pasang aplikasi</span></a></div>
       <button class="btn danger block mt2" id="out">Keluar</button></div>`
     });

@@ -134,12 +134,18 @@
     active: ['Berlangsung', 'ok'], checked_in: ['Check-in', 'ok'], processing: ['Diproses', 'warn'], shipped: ['Dikirim', 'ok'],
     delivered: ['Diterima', 'gray'], done: ['Selesai', 'gray'], released: ['Hasil keluar', 'ok'], cancelled: ['Dibatalkan', 'bad'],
     expired: ['Kedaluwarsa', 'bad'], refund_requested: ['Proses refund', 'warn'], refunded: ['Direfund', 'gray'], requested: ['Diajukan', 'warn'],
-    rejected: ['Ditolak', 'bad'], open: ['Terbuka', 'warn'], resolved: ['Selesai', 'gray'], redeemed: ['Sudah ditebus', 'gray'], new: ['Baru', 'warn']
+    rejected: ['Ditolak', 'bad'], open: ['Terbuka', 'warn'], draft: ['Draf', 'gray'], submitted: ['Ditinjau admin', 'warn'], revision: ['Perlu perbaikan', 'bad'], verified: ['Terverifikasi', 'ok'], resolved: ['Selesai', 'gray'], redeemed: ['Sudah ditebus', 'gray'], new: ['Baru', 'warn']
   };
   PC.badge = s => { const x = STATUS[s] || [s, 'gray']; return `<span class="badge ${x[1]}">${esc(x[0])}</span>`; };
 
   PC.CAT = { clinic: 'Klinik', homevisit: 'Home visit', vaccine: 'Vaksinasi', grooming: 'Grooming', hotel: 'Pet hotel', sitter: 'Pet sitter', lab: 'Lab', consult_chat: 'Chat dokter' };
-  PC.PTYPE = { vet: 'Dokter hewan', clinic: 'Klinik / RS hewan', groomer: 'Groomer', hotel: 'Pet hotel', shop: 'Toko & apotek', lab: 'Lab veteriner' };
+  PC.PTYPE = { vet: 'Dokter hewan', clinic: 'Klinik / RS hewan', groomer: 'Groomer', hotel: 'Pet hotel', shop: 'Pet shop', pharmacy: 'Obat hewan', lab: 'Lab veteriner' };
+  /** Satu mitra bisa punya beberapa jenis (mis. dokter hewan + groomer). */
+  PC.ptypes = p => (p && Array.isArray(p.types) && p.types.length ? p.types : p && p.type ? [p.type] : []);
+  PC.hasType = (p, t) => [].concat(t).some(x => PC.ptypes(p).indexOf(x) >= 0);
+  PC.ptypeLabel = p => PC.ptypes(p).map(t => PC.PTYPE[t] || t).join(' · ');
+  /** Nomor ID hewan 14 digit → "5171 1 2612 0001 3". */
+  PC.petNo = code => { const m = String(code || '').match(/^(?:([A-Z]{3})-)?(\d{4})(\d)(\d{4})(\d{4})(\d)$/); return m ? (m[1] ? m[1] + ' ' : '') + [m[2], m[3], m[4], m[5], m[6]].join(' ') : String(code || ''); };
   PC.SPECIES = ['kucing', 'anjing', 'kelinci', 'burung', 'hamster', 'reptil', 'ikan', 'lainnya'];
 
   /* ----------------------------- Ikon ----------------------------- */
@@ -178,7 +184,12 @@
     gift: 'M20 12v10H4V12M2 7h20v5H2zM12 22V7M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z',
     logout: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',
     lock: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4',
-    store: 'M3 9l1-5h16l1 5M3 9h18v2a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0zM5 13v8h14v-8'
+    store: 'M3 9l1-5h16l1 5M3 9h18v2a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0zM5 13v8h14v-8',
+    card: 'M2 7a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2zM7 10a2 2 0 1 0 0 .01M5 15h4M13 10h6M13 14h4',
+    scan: 'M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10',
+    download: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3',
+    share: 'M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.6 13.5l6.8 4M15.4 6.5l-6.8 4',
+    bolt: 'M13 2 3 14h9l-1 8 10-12h-9z'
   };
   PC.icon = (name, size) => `<svg width="${size || 22}" height="${size || 22}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[name] || ICONS.paw}"/></svg>`;
 

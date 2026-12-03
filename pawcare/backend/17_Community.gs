@@ -222,6 +222,7 @@ function dailyJobs() {
       ledgerRelease_('consult', c.id);
     });
     orders_runRepeats_();
+    checkLicenseExpiry_();
     flushOutbox_();
   } finally { lock.releaseLock(); }
 }

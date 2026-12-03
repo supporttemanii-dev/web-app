@@ -67,8 +67,8 @@ with sync_playwright() as p:
 
     # Dokter: terima chat & akhiri dengan resep
     login(page, 'vet@demo.test'); shot(page, '22_vet_home')
-    page.goto(BASE + '#/p/consults'); page.wait_for_selector('#cl .card'); page.click('#cl .card >> nth=0'); page.wait_for_selector('#acc')
-    page.click('#acc'); page.wait_for_selector('#txt'); page.fill('#txt', 'Halo, sejak kapan muntahnya? Hubungi 081234567890'); page.click('#snd'); page.wait_for_timeout(1500)
+    page.goto(BASE + '#/p/consults'); page.wait_for_selector('[data-acc]'); shot(page, '22b_vet_queue')
+    page.click('[data-acc] >> nth=0'); page.wait_for_selector('#txt'); page.fill('#txt', 'Halo, sejak kapan muntahnya? Hubungi 081234567890'); page.click('#snd'); page.wait_for_timeout(1500)
     shot(page, '23_vet_chat')
     page.click('#fin'); page.wait_for_selector('#ff'); page.fill('[name=summary]', 'Kemungkinan gastritis ringan. Puasa 6 jam, lalu makanan lunak.')
     page.select_option('[name=outcome]', 'prescription'); page.fill('[data-k=name]', 'Antasida hewan'); page.fill('[data-k=dose]', '1/4 tab')

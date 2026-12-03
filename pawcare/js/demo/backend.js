@@ -7,7 +7,7 @@
 var SCHEMA = {
   Users: ['id', 'email', 'phone', 'name', 'role', 'passHash', 'salt', 'pinHash', 'status', 'city', 'address', 'referralCode', 'referredBy', 'membershipUntil', 'points', 'resetCode', 'resetExpires', 'home', 'shards', 'createdAt'],
   Sessions: ['token', 'userId', 'createdAt', 'expiresAt'],
-  Partners: ['id', 'userId', 'type', 'name', 'city', 'address', 'lat', 'lng', 'phone', 'bio', 'licenseNo', 'licenseFileId', 'specialties', 'species', 'open24h', 'homeVisit', 'rating', 'ratingCount', 'verified', 'online', 'chatPrice', 'commissionRate', 'bankName', 'bankAccount', 'bankHolder', 'photo', 'createdAt'],
+  Partners: ['id', 'userId', 'type', 'types', 'onboardingStatus', 'legalData', 'verification', 'submittedAt', 'verifiedAt', 'name', 'city', 'address', 'lat', 'lng', 'phone', 'bio', 'licenseNo', 'licenseFileId', 'specialties', 'species', 'open24h', 'homeVisit', 'rating', 'ratingCount', 'verified', 'online', 'chatPrice', 'commissionRate', 'bankName', 'bankAccount', 'bankHolder', 'photo', 'createdAt'],
   Services: ['id', 'partnerId', 'category', 'name', 'description', 'price', 'durationMin', 'sizePricing', 'active', 'createdAt'],
   Schedules: ['id', 'partnerId', 'serviceId', 'date', 'start', 'end', 'quota', 'booked', 'location', 'createdAt'],
   Pets: ['id', 'ownerId', 'name', 'species', 'breed', 'sex', 'birthDate', 'weightKg', 'color', 'sterilized', 'microchip', 'allergies', 'chronic', 'bloodType', 'behaviorNotes', 'photo', 'shareCode', 'deceased', 'home', 'createdAt'],
@@ -17,7 +17,7 @@ var SCHEMA = {
   Weights: ['id', 'petId', 'date', 'weightKg', 'createdAt'],
   Prescriptions: ['id', 'petId', 'recordId', 'partnerId', 'partnerName', 'items', 'notes', 'validUntil', 'status', 'createdAt'],
   Bookings: ['id', 'code', 'ownerId', 'petId', 'partnerId', 'serviceId', 'scheduleId', 'category', 'date', 'start', 'address', 'notes', 'status', 'amount', 'discount', 'commission', 'paymentId', 'payMethod', 'walkIn', 'partnerNotes', 'beforePhoto', 'afterPhoto', 'consent', 'createdAt'],
-  Consultations: ['id', 'ownerId', 'petId', 'partnerId', 'status', 'complaint', 'category', 'amount', 'discount', 'commission', 'paymentId', 'acceptedAt', 'endedAt', 'summary', 'outcome', 'referralPartnerId', 'videoRoom', 'followupUntil', 'parentId', 'consent', 'createdAt'],
+  Consultations: ['id', 'ownerId', 'petId', 'partnerId', 'requestedPartnerId', 'mode', 'scheduledAt', 'stage', 'offeredAt', 'broadcastAt', 'declinedBy', 'status', 'complaint', 'category', 'amount', 'discount', 'commission', 'paymentId', 'acceptedAt', 'endedAt', 'summary', 'outcome', 'referralPartnerId', 'videoRoom', 'followupUntil', 'parentId', 'consent', 'createdAt'],
   Messages: ['id', 'consultationId', 'senderId', 'text', 'fileId', 'createdAt'],
   Products: ['id', 'partnerId', 'name', 'category', 'species', 'price', 'stock', 'description', 'photo', 'requiresRx', 'listed', 'active', 'createdAt'],
   Orders: ['id', 'ownerId', 'partnerId', 'items', 'subtotal', 'shipping', 'discount', 'total', 'commission', 'address', 'courier', 'trackingNo', 'status', 'prescriptionId', 'paymentId', 'repeatWeeks', 'nextRepeat', 'createdAt'],
@@ -40,11 +40,12 @@ var SCHEMA = {
   Disputes: ['id', 'userId', 'refType', 'refId', 'reason', 'status', 'resolution', 'createdAt'],
   Files: ['id', 'ownerId', 'driveId', 'name', 'mime', 'refType', 'refId', 'private', 'createdAt'],
   Settings: ['key', 'value', 'description'],
+  AccessRequests: ['id', 'petId', 'partnerId', 'partnerName', 'reason', 'status', 'createdAt'],
   AuditLog: ['id', 'userId', 'action', 'entity', 'entityId', 'detail', 'createdAt']
 };
 
 var JSON_COLS = {
-  Users: ['shards'], Partners: ['specialties', 'species'], Services: ['sizePricing'],
+  Users: ['shards'], Partners: ['specialties', 'species', 'types', 'legalData', 'verification'], Consultations: ['declinedBy'], Services: ['sizePricing'],
   Prescriptions: ['items'], Orders: ['items'], LabOrders: ['tests', 'results'],
   MembershipPlans: ['benefits'], Payments: ['raw'], Vouchers: ['appliesTo']
 };
@@ -77,6 +78,9 @@ var DEFAULT_SETTINGS = {
   support_whatsapp: ['6281234567890', 'Nomor WhatsApp CS'],
   emergency_tips: ['Tetap tenang. Jauhkan hewan dari sumber bahaya. Jangan beri obat manusia. Bawa ke klinik 24 jam terdekat dan hubungi klinik saat di perjalanan. Gigitan hewan pada manusia: cuci luka dengan sabun di air mengalir 15 menit, lalu segera ke Puskesmas/Rabies Center.', 'Panduan darurat'],
   region_name: ['Bali', 'Nama wilayah layanan'],
+  dispatch_seconds: ['30', 'Detik menunggu dokter pilihan sebelum konsultasi ditawarkan ke semua dokter tersedia'],
+  consult_any_price: ['50000', 'Tarif konsultasi "dokter mana saja yang tersedia" (Rp)'],
+  id_qr_minutes: ['10', 'Masa berlaku QR layanan kartu ID hewan (menit)'],
   rabies_endemic: ['true', 'Wilayah endemis rabies: pengingat rabies tahunan diutamakan']
 };
 
@@ -87,7 +91,7 @@ var CATEGORY_COMMISSION = {
   vaccine: 'commission_vaccine', lab: 'commission_lab', shop: 'commission_shop', event: 'commission_event'
 };
 
-var PARTNER_TYPES = ['vet', 'clinic', 'groomer', 'hotel', 'shop', 'lab'];
+var PARTNER_TYPES = ['vet', 'clinic', 'groomer', 'hotel', 'shop', 'pharmacy', 'lab'];
 var ROLES = ['owner', 'partner', 'admin'];
 
 /* ---- 01_Util.gs ---- */
@@ -363,7 +367,11 @@ function publicUser_(u) {
   o.home = u.home || SHARD() || '';
   o.shards = u.shards || [];
   o.isMember = !!(u.membershipUntil && u.membershipUntil >= todayStr());
-  if (u.role === 'partner') o.partner = dbFirst('Partners', { userId: u.id });
+  if (u.role === 'partner') {
+    var pp = dbFirst('Partners', { userId: u.id });
+    if (pp) { pp = Object.assign({}, pp); delete pp.legalData; delete pp.verification; }
+    o.partner = pp;
+  }
   return o;
 }
 
@@ -373,8 +381,10 @@ function auth_register(ctx, d) {
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) fail('Format email tidak valid');
   if (String(d.password).length < 8) fail('Password minimal 8 karakter');
   if (dbFirst('Users', { email: email })) fail('Email sudah terdaftar');
-  var role = d.partnerType ? 'partner' : 'owner';
-  if (d.partnerType && PARTNER_TYPES.indexOf(d.partnerType) < 0) fail('Jenis mitra tidak valid');
+  var ptypes = d.partnerTypes || (d.partnerType ? [d.partnerType] : null);
+  if (ptypes && !Array.isArray(ptypes)) ptypes = String(ptypes).split(',');
+  var role = ptypes && ptypes.length ? 'partner' : 'owner';
+  if (role === 'partner') ptypes.forEach(function (t) { if (PARTNER_TYPES.indexOf(t) < 0) fail('Jenis mitra tidak valid: ' + t); });
   registerInMaster_(email, true);
 
   var salt = uid('s');
@@ -388,12 +398,12 @@ function auth_register(ctx, d) {
 
   if (role === 'partner') {
     dbInsert('Partners', {
-      userId: user.id, type: d.partnerType, name: str(d.businessName || d.name, 100), city: str(d.city, 60),
+      userId: user.id, type: ptypes[0], types: ptypes, onboardingStatus: 'draft', legalData: {}, verification: {}, name: str(d.businessName || d.name, 100), city: str(d.city, 60),
       address: str(d.address, 200), phone: user.phone, licenseNo: str(d.licenseNo, 60),
-      rating: 0, ratingCount: 0, verified: false, online: false, chatPrice: d.partnerType === 'vet' ? 50000 : '',
+      rating: 0, ratingCount: 0, verified: false, online: false, chatPrice: ptypes.indexOf('vet') >= 0 || ptypes.indexOf('clinic') >= 0 ? 50000 : '',
       commissionRate: '', open24h: false, homeVisit: false, species: ['kucing', 'anjing'], specialties: []
     });
-    notifyAdmins_('Mitra baru menunggu verifikasi', user.name + ' (' + d.partnerType + ')', '#/admin/partners');
+    // admin diberi tahu saat mitra mengirim data lengkap (partners.submitOnboarding)
   }
   if (referrer) {
     var bonus = num(setting('referral_bonus_points'));
@@ -401,7 +411,7 @@ function auth_register(ctx, d) {
     dbUpdate('Users', user.id, { points: bonus });
     notify(referrer.id, 'transaction', 'Bonus referral', user.name + ' bergabung memakai kodemu. +' + bonus + ' poin', '#/account');
   }
-  notify(user.id, 'info', 'Selamat datang di ' + setting('appName') + '!', role === 'owner' ? 'Tambahkan hewan pertamamu untuk membuat jadwal vaksin otomatis.' : 'Lengkapi profil & dokumen izin agar akunmu diverifikasi admin.', role === 'owner' ? '#/pets/new' : '#/p/profile');
+  notify(user.id, 'info', 'Selamat datang di ' + setting('appName') + '!', role === 'owner' ? 'Tambahkan hewan pertamamu untuk membuat jadwal vaksin otomatis.' : 'Lengkapi data & dokumen legal agar akunmu diverifikasi admin.', role === 'owner' ? '#/pets/new' : '#/p/onboarding');
   return auth_issue_(dbFind('Users', user.id));
 }
 
@@ -532,6 +542,9 @@ function routes_() {
   _ROUTES = {
   'public.home': { fn: public_home },
   'public.settings': { fn: public_settings },
+  'public.partnerRequirements': { fn: public_partnerRequirements },
+  'public.petCard': { fn: public_petCard },
+  'public.reportFound': { fn: public_reportFound, w: 1 },
   'auth.register': { fn: auth_register, w: 1 },
   'auth.login': { fn: auth_login, w: 1 },
   'auth.logout': { fn: auth_logout, a: 1, w: 1 },
@@ -546,7 +559,12 @@ function routes_() {
   'pets.list': { fn: pets_list, a: 1 },
   'pets.get': { fn: pets_get, a: 1 },
   'pets.save': { fn: pets_save, a: 1, w: 1, r: ['owner', 'admin'] },
-  'pets.byShareCode': { fn: pets_byShareCode, a: 1, r: ['partner'] },
+  'pets.byShareCode': { fn: pets_scan, a: 1, w: 1, r: ['partner'] },
+  'pets.scan': { fn: pets_scan, a: 1, w: 1, r: ['partner'] },
+  'pets.requestAccess': { fn: pets_requestAccess, a: 1, w: 1, r: ['partner'] },
+  'pets.respondAccess': { fn: pets_respondAccess, a: 1, w: 1, r: ['owner'] },
+  'pets.accessRequests': { fn: pets_accessRequests, a: 1, r: ['owner'] },
+  'pets.idCard': { fn: pets_idCard, a: 1, w: 1, r: ['owner'] },
   'pets.grantAccess': { fn: pets_grantAccess, a: 1, w: 1, r: ['owner'] },
   'pets.revokeAccess': { fn: pets_revokeAccess, a: 1, w: 1, r: ['owner'] },
   'pets.addWeight': { fn: pets_addWeight, a: 1, w: 1 },
@@ -567,6 +585,9 @@ function routes_() {
   'partners.me': { fn: partners_me, a: 1, r: ['partner'] },
   'partners.update': { fn: partners_update, a: 1, w: 1, r: ['partner'] },
   'partners.setOnline': { fn: partners_setOnline, a: 1, w: 1, r: ['partner'] },
+  'partners.onboarding': { fn: partners_onboarding, a: 1, r: ['partner'] },
+  'partners.saveOnboarding': { fn: partners_saveOnboarding, a: 1, w: 1, r: ['partner'] },
+  'partners.submitOnboarding': { fn: partners_submitOnboarding, a: 1, w: 1, r: ['partner'] },
   'services.save': { fn: services_save, a: 1, w: 1, r: ['partner'] },
   'services.delete': { fn: services_delete, a: 1, w: 1, r: ['partner'] },
   'services.mine': { fn: services_mine, a: 1, r: ['partner'] },
@@ -589,6 +610,9 @@ function routes_() {
 
   // Konsultasi chat/video
   'consult.vets': { fn: consult_vets },
+  'consult.options': { fn: consult_options },
+  'consult.queue': { fn: consult_queue, a: 1, r: ['partner'] },
+  'consult.decline': { fn: consult_decline, a: 1, w: 1, r: ['partner'] },
   'consult.create': { fn: consult_create, a: 1, w: 1, r: ['owner'] },
   'consult.mine': { fn: consult_mine, a: 1 },
   'consult.get': { fn: consult_get, a: 1 },
@@ -649,6 +673,8 @@ function routes_() {
   'admin.dashboard': { fn: admin_dashboard, a: 1, r: ['admin'] },
   'admin.partners': { fn: admin_partners, a: 1, r: ['admin'] },
   'admin.verifyPartner': { fn: admin_verifyPartner, a: 1, w: 1, r: ['admin'] },
+  'admin.partnerDetail': { fn: admin_partnerDetail, a: 1, r: ['admin'] },
+  'admin.reviewPartner': { fn: admin_reviewPartner, a: 1, w: 1, r: ['admin'] },
   'admin.users': { fn: admin_users, a: 1, r: ['admin'] },
   'admin.setUserStatus': { fn: admin_setUserStatus, a: 1, w: 1, r: ['admin'] },
   'admin.payments': { fn: admin_payments, a: 1, r: ['admin'] },
@@ -699,6 +725,7 @@ function handle_(body) {
     if (route.w) {
       lock = LockService.getScriptLock();
       lock.waitLock(25000);
+      _HAS_LOCK = true;
       _DB = {}; _SETTINGS = null; // baca ulang data terbaru setelah dapat lock
       if (user && user.remote) { var tk = user._tok; user = ensureShadowUser_(tk); user.remote = true; user.home = tk.h; user._tok = tk; }
       else if (user) user = dbFind('Users', user.id);
@@ -712,6 +739,7 @@ function handle_(body) {
     console.error(err && err.stack || err);
     return { ok: false, error: 'Terjadi kesalahan server: ' + (err && err.message || err), code: 500 };
   } finally {
+    _HAS_LOCK = false;
     if (lock) try { lock.releaseLock(); } catch (e) { }
   }
 }
@@ -724,10 +752,10 @@ function json_(obj) {
 function public_home(ctx, d) {
   var city = str(d.city);
   var partners = dbAll('Partners', function (p) { return bool(p.verified); });
-  var online = partners.filter(function (p) { return p.type === 'vet' && bool(p.online); }).slice(0, 10);
+  var online = partners.filter(function (p) { return isMedic_(p) && num(p.chatPrice) > 0 && bool(p.online); }).slice(0, 10);
   // mitra di kota pengguna tampil lebih dulu, lalu wilayah lain
   var same = function (p) { return city && String(p.city).toLowerCase() === city.toLowerCase() ? 1 : 0; };
-  var nearby = partners.filter(function (p) { return p.type !== 'vet'; });
+  var nearby = partners.filter(function (p) { return hasAnyType_(p, ['clinic', 'groomer', 'hotel', 'shop', 'pharmacy', 'lab']); });
   nearby.sort(function (a, b) { return (same(b) - same(a)) || (num(b.rating) - num(a.rating)); });
   return {
     banners: dbAll('Banners', function (b) { return bool(b.active); }),
@@ -742,7 +770,8 @@ function public_settings() {
   return {
     appName: setting('appName'), bookingFee: num(setting('booking_fee')), shippingFlat: num(setting('shipping_flat')),
     supportWhatsapp: setting('support_whatsapp'), emergencyTips: setting('emergency_tips'),
-    paymentMode: prop('MAYAR_MODE') || 'live', followupDays: num(setting('followup_days'))
+    paymentMode: prop('MAYAR_MODE') || 'live', followupDays: num(setting('followup_days')),
+    dispatchSeconds: num(setting('dispatch_seconds'), 30), consultAnyPrice: num(setting('consult_any_price')), idQrMinutes: num(setting('id_qr_minutes'), 10)
   };
 }
 
@@ -880,7 +909,7 @@ function actorOf_(ctx) {
   var a = { userId: ctx.user.id, userName: ctx.user.name, role: ctx.user.role, shard: SHARD() };
   if (ctx.user.role === 'partner') {
     var p = ctx.partner || dbFirst('Partners', { userId: ctx.user.id });
-    if (p) a.partner = { id: p.id, name: p.name, type: p.type, verified: bool(p.verified), userId: p.userId };
+    if (p) a.partner = { id: p.id, name: p.name, type: p.type, types: p.types || [p.type], verified: bool(p.verified), userId: p.userId };
   }
   return a;
 }
@@ -917,7 +946,9 @@ var RME_FUNCS = {
   'records.addendum': function (c, d) { return records_addendum(c, d); },
   'records.list': function (c, d) { return records_list(c, d); },
   'vaccines.save': function (c, d) { return vaccines_save(c, d); },
-  'prescriptions.save': function (c, d) { return prescriptions_save(c, d); }
+  'prescriptions.save': function (c, d) { return prescriptions_save(c, d); },
+  'pets.scan': function (c, d) { return pets_scan(c, d); },
+  'pets.requestAccess': function (c, d) { return pets_requestAccess(c, d); }
 };
 
 function internalExec_(op, d, actor) {
@@ -1077,6 +1108,460 @@ function forwardRme_(ctx, fn, petId, d) {
   return callShard(shardOf(petId), 'rme', { fn: fn, data: d }, actorOf_(ctx));
 }
 
+/* ---- 06_Legal.gs ---- */
+/**
+ * REGISTRASI MITRA: syarat per jenis mitra + dasar hukum, onboarding bertahap, verifikasi admin per dokumen.
+ * Satu mitra boleh punya beberapa jenis (mis. dokter hewan + groomer); syaratnya digabung.
+ *
+ * Ringkasan dasar hukum di bawah disusun dari peraturan yang berlaku per Desember 2026 dan BUKAN nasihat hukum.
+ * Pastikan ke DPMPTSP / Dinas Peternakan & Kesehatan Hewan kabupaten/kota setempat sebelum peluncuran.
+ */
+
+var LEGAL_BASIS = {
+  uu_pkh: { title: 'UU 18/2009 jo. UU 41/2014 jo. UU 6/2023', text: 'Undang-Undang Peternakan dan Kesehatan Hewan sebagaimana diubah UU Cipta Kerja: usaha pelayanan kesehatan hewan wajib memiliki Perizinan Berusaha (Pasal 69, sebagaimana diubah).' },
+  permentan3_2019: { title: 'Permentan 3/2019', text: 'Pelayanan Jasa Medik Veteriner: praktik dokter hewan dibuktikan dengan Surat Izin Praktik Dokter Hewan (SIP DRH); klinik hewan adalah tempat usaha yang memiliki dokter hewan praktik dan fasilitas penanganan hewan.' },
+  permentan15_2021: { title: 'Permentan 15/2021', text: 'Standar kegiatan usaha sektor pertanian: ambulatori, klinik hewan, dan rumah sakit hewan mensyaratkan SIP DRH dan NIB; klinik/RS hewan juga akta pendirian (badan usaha) dan bukti kepemilikan/sewa tempat.' },
+  pp28_2025: { title: 'PP 28/2025', text: 'Penyelenggaraan Perizinan Berusaha Berbasis Risiko (menggantikan PP 5/2021): pelaku usaha wajib memiliki Perizinan Berusaha melalui sistem OSS; NIB adalah identitas berusaha.' },
+  kbli: { title: 'KBLI 2025 (OSS)', text: '75001 praktik mandiri tenaga kesehatan hewan; 75002 pengelolaan sarana kesehatan hewan (klinik, RS, laboratorium hewan) yang mensyaratkan surat keterangan pemenuhan persyaratan teknis dari Dinas/Pejabat Otoritas Veteriner; 47751 perdagangan eceran hewan kesayangan; jasa pemeliharaan hewan kesayangan tanpa perawatan kesehatan (grooming, penitipan) di subgolongan 9690.' },
+  obat_hewan: { title: 'Permentan 18/2009 & 14/2017', text: 'Izin usaha obat hewan untuk depo/toko diberikan bupati/wali kota; depo wajib punya penanggung jawab teknis (dokter hewan/apoteker). Obat keras hewan hanya dapat diperoleh dengan resep dokter hewan.' },
+  pmse: { title: 'PP 80/2019 Pasal 9', text: 'Perdagangan Melalui Sistem Elektronik: para pihak wajib menyampaikan identitas subjek hukum yang jelas, benar, dan didukung data atau dokumen yang sah.' },
+  pajak: { title: 'UU HPP & PMK 112/2022', text: 'NIK berfungsi sebagai NPWP bagi wajib pajak orang pribadi penduduk Indonesia; badan usaha memakai NPWP 16 digit.' },
+  pdp: { title: 'UU 27/2022', text: 'Pelindungan Data Pribadi: identitas, dokumen, dan rekening mitra diproses atas persetujuan, hanya untuk verifikasi, pembayaran, dan kewajiban hukum, serta disimpan dengan pengamanan.' },
+  platform: { title: 'Kebijakan platform', text: 'Persyaratan tambahan dari PawCare untuk mencegah penipuan dan memastikan dana mitra ditransfer ke pemilik sah.' }
+};
+
+/** Jenis mitra. 'pharmacy' = depo/toko obat hewan (terpisah dari pet shop karena izinnya berbeda). */
+var PARTNER_TYPE_INFO = {
+  vet: { label: 'Dokter hewan (praktik mandiri / konsultasi online)', short: 'Dokter hewan', icon: 'chat', kbli: '75001', medic: true },
+  clinic: { label: 'Klinik / Rumah Sakit Hewan', short: 'Klinik / RS hewan', icon: 'cal', kbli: '75002', medic: true },
+  groomer: { label: 'Groomer (salon / panggilan)', short: 'Groomer', icon: 'scissors', kbli: '9690' },
+  hotel: { label: 'Pet hotel / penitipan / pet sitter', short: 'Pet hotel', icon: 'bed', kbli: '9690' },
+  shop: { label: 'Pet shop & pakan', short: 'Pet shop', icon: 'bag', kbli: '47751' },
+  pharmacy: { label: 'Depo / toko obat hewan', short: 'Obat hewan', icon: 'doc', kbli: '' },
+  lab: { label: 'Laboratorium veteriner', short: 'Lab veteriner', icon: 'flask', kbli: '75002' }
+};
+
+/**
+ * Daftar syarat. types: berlaku untuk jenis mana (kosong = semua). when: 'badan' = hanya bila berbentuk badan usaha.
+ * type: text|digits|date|file|select|textarea|check. file → disimpan privat di Drive, hanya admin & pemilik.
+ */
+var PARTNER_REQS = [
+  // Profil
+  { key: 'photo', step: 'profil', label: 'Foto profil / logo (wajah jelas atau logo usaha)', type: 'image', required: true, basis: 'platform', public: true },
+  { key: 'businessForm', step: 'profil', label: 'Bentuk usaha', type: 'select', options: [['perorangan', 'Perorangan'], ['badan', 'Badan usaha (CV/PT/koperasi/firma)']], required: true, basis: 'pmse' },
+  { key: 'legalName', step: 'profil', label: 'Nama sesuai KTP (perorangan) / nama badan usaha sesuai akta', type: 'text', required: true, basis: 'pmse' },
+
+  // Identitas penanggung jawab (semua)
+  { key: 'nik', step: 'identitas', label: 'NIK penanggung jawab (16 digit)', type: 'digits', len: 16, required: true, basis: 'pmse' },
+  { key: 'ktpFile', step: 'identitas', label: 'Foto e-KTP penanggung jawab', type: 'file', required: true, basis: 'pmse' },
+  { key: 'selfieFile', step: 'identitas', label: 'Swafoto memegang e-KTP', type: 'image', required: true, basis: 'platform', help: 'Mencegah penggunaan identitas orang lain.' },
+  { key: 'aktaFile', step: 'identitas', label: 'Akta pendirian & SK Kemenkumham badan usaha', type: 'file', required: true, when: 'badan', basis: 'permentan15_2021' },
+
+  // Perizinan berusaha
+  { key: 'nib', step: 'legal', label: 'Nomor Induk Berusaha (NIB, 13 digit) dari OSS', type: 'digits', len: 13, required: true, types: ['clinic', 'groomer', 'hotel', 'shop', 'pharmacy', 'lab'], basis: 'pp28_2025', help: 'Daftar gratis di oss.go.id. Usaha mikro perorangan juga mendapat NIB.' },
+  { key: 'nibOptional', step: 'legal', label: 'NIB praktik mandiri (bila sudah ada)', type: 'digits', len: 13, required: false, types: ['vet'], basis: 'pp28_2025' },
+  { key: 'kbli', step: 'legal', label: 'Kode KBLI yang tercantum di NIB', type: 'text', required: true, types: ['clinic', 'groomer', 'hotel', 'shop', 'pharmacy', 'lab'], basis: 'kbli', help: 'Contoh: 75002 klinik/lab hewan, 47751 pet shop.' },
+  { key: 'nibFile', step: 'legal', label: 'Dokumen NIB / Perizinan Berusaha dari OSS', type: 'file', required: true, types: ['clinic', 'groomer', 'hotel', 'shop', 'pharmacy', 'lab'], basis: 'pp28_2025' },
+
+  // Dokter hewan
+  { key: 'diplomaFile', step: 'legal', label: 'Ijazah dokter hewan (drh.)', type: 'file', required: true, types: ['vet'], basis: 'uu_pkh' },
+  { key: 'sipNo', step: 'legal', label: 'Nomor SIP DRH', type: 'text', required: true, types: ['vet', 'clinic', 'lab'], basis: 'permentan3_2019', help: 'Untuk klinik/lab: SIP DRH dokter hewan penanggung jawab.' },
+  { key: 'sipExpiry', step: 'legal', label: 'SIP DRH berlaku sampai', type: 'date', required: true, types: ['vet', 'clinic', 'lab'], basis: 'permentan3_2019', help: 'Pengingat otomatis dikirim 30 hari sebelum habis.' },
+  { key: 'sipFile', step: 'legal', label: 'Dokumen SIP DRH', type: 'file', required: true, types: ['vet', 'clinic', 'lab'], basis: 'permentan3_2019' },
+  { key: 'vetInCharge', step: 'legal', label: 'Nama dokter hewan penanggung jawab', type: 'text', required: true, types: ['clinic', 'lab'], basis: 'permentan3_2019' },
+  { key: 'pdhiFile', step: 'legal', label: 'Kartu anggota PDHI / sertifikat kompetensi (bila ada)', type: 'file', required: false, types: ['vet'], basis: 'uu_pkh' },
+
+  // Sarana kesehatan hewan (klinik, lab)
+  { key: 'techCertFile', step: 'legal', label: 'Surat keterangan pemenuhan persyaratan teknis dari Dinas / Pejabat Otoritas Veteriner', type: 'file', required: true, types: ['clinic', 'lab'], basis: 'kbli' },
+  { key: 'premisesFile', step: 'legal', label: 'Bukti kepemilikan / sewa tempat usaha', type: 'file', required: true, types: ['clinic', 'lab', 'hotel', 'pharmacy'], basis: 'permentan15_2021' },
+  { key: 'labAccreditFile', step: 'legal', label: 'Sertifikat akreditasi KAN ISO/IEC 17025 (bila ada)', type: 'file', required: false, types: ['lab'], basis: 'platform' },
+
+  // Obat hewan
+  { key: 'drugPermitNo', step: 'legal', label: 'Nomor izin usaha obat hewan (depo/toko)', type: 'text', required: true, types: ['pharmacy'], basis: 'obat_hewan' },
+  { key: 'drugPermitFile', step: 'legal', label: 'Dokumen izin usaha obat hewan', type: 'file', required: true, types: ['pharmacy'], basis: 'obat_hewan' },
+  { key: 'pharmacistName', step: 'legal', label: 'Penanggung jawab teknis (dokter hewan / apoteker)', type: 'text', required: true, types: ['pharmacy'], basis: 'obat_hewan' },
+  { key: 'pharmacistFile', step: 'legal', label: 'Surat penunjukan / izin penanggung jawab teknis', type: 'file', required: true, types: ['pharmacy'], basis: 'obat_hewan' },
+
+  // Jasa non-medis
+  { key: 'skillCertFile', step: 'legal', label: 'Sertifikat pelatihan grooming / animal handling (bila ada)', type: 'file', required: false, types: ['groomer', 'hotel'], basis: 'platform' },
+
+  // Tempat usaha (semua kecuali dokter online murni)
+  { key: 'placePhoto', step: 'legal', label: 'Foto tempat usaha / praktik (tampak depan)', type: 'image', required: true, types: ['clinic', 'groomer', 'hotel', 'shop', 'pharmacy', 'lab'], basis: 'platform' },
+
+  // Keuangan
+  { key: 'npwp', step: 'keuangan', label: 'NPWP (orang pribadi: NIK 16 digit; badan usaha: NPWP 16 digit)', type: 'digits', len: 16, required: true, basis: 'pajak' },
+  { key: 'npwpFile', step: 'keuangan', label: 'Kartu / surat keterangan NPWP badan usaha', type: 'file', required: true, when: 'badan', basis: 'pajak' },
+  { key: 'bankName', step: 'keuangan', label: 'Bank', type: 'select', options: ['BCA', 'BRI', 'BNI', 'Mandiri', 'BSI', 'BPD Bali', 'CIMB Niaga', 'Permata', 'Danamon', 'BTN', 'Jago', 'SeaBank', 'Lainnya'], required: true, basis: 'platform' },
+  { key: 'bankAccount', step: 'keuangan', label: 'Nomor rekening', type: 'digits', min: 6, max: 20, required: true, basis: 'platform' },
+  { key: 'bankHolder', step: 'keuangan', label: 'Nama pemilik rekening (harus sama dengan nama legal)', type: 'text', required: true, basis: 'platform' },
+  { key: 'bankBookFile', step: 'keuangan', label: 'Foto buku tabungan / tangkapan layar rekening', type: 'file', required: true, basis: 'platform' },
+
+  // Pernyataan
+  { key: 'agreeTerms', step: 'kirim', label: 'Saya menyetujui Syarat & Ketentuan Mitra, termasuk komisi, escrow, dan aturan pembatalan.', type: 'check', required: true, basis: 'pmse' },
+  { key: 'agreePdp', step: 'kirim', label: 'Saya menyetujui pemrosesan data pribadi & dokumen saya untuk verifikasi, pembayaran, dan kewajiban hukum.', type: 'check', required: true, basis: 'pdp' },
+  { key: 'agreeTruth', step: 'kirim', label: 'Saya menyatakan seluruh data & dokumen benar, sah, dan masih berlaku. Data palsu menyebabkan akun ditutup dan dapat dilaporkan ke pihak berwenang.', type: 'check', required: true, basis: 'pmse' },
+  { key: 'agreeRx', step: 'kirim', label: 'Saya hanya meresepkan/menjual obat keras hewan sesuai resep dokter hewan.', type: 'check', required: true, types: ['vet', 'clinic', 'pharmacy'], basis: 'obat_hewan' }
+];
+
+function hasType_(p, t) {
+  if (!p) return false;
+  var list = Array.isArray(p.types) && p.types.length ? p.types : [p.type];
+  return list.indexOf(t) >= 0;
+}
+function hasAnyType_(p, arr) { return arr.some(function (t) { return hasType_(p, t); }); }
+function isMedic_(p) { return hasAnyType_(p, ['vet', 'clinic']); }
+
+/** Syarat yang berlaku untuk kombinasi jenis & bentuk usaha tertentu. */
+function reqsFor_(types, businessForm) {
+  return PARTNER_REQS.filter(function (r) {
+    if (r.when === 'badan' && businessForm !== 'badan') return false;
+    if (!r.types) return true;
+    return r.types.some(function (t) { return types.indexOf(t) >= 0; });
+  });
+}
+
+function public_partnerRequirements() {
+  return { types: PARTNER_TYPE_INFO, requirements: PARTNER_REQS, basis: LEGAL_BASIS, disclaimer: 'Ringkasan dasar hukum ini bukan nasihat hukum. Persyaratan teknis dapat berbeda per kabupaten/kota; hubungi DPMPTSP atau Dinas Peternakan & Kesehatan Hewan setempat.' };
+}
+
+function validateField_(r, v) {
+  if (v === undefined || v === null || v === '' || v === false) return r.required ? 'wajib diisi' : '';
+  var s = String(v).replace(/\s|-|\./g, '');
+  if (r.type === 'digits') {
+    if (!/^\d+$/.test(s)) return 'hanya angka';
+    if (r.len && s.length !== r.len) return 'harus ' + r.len + ' digit';
+    if (r.min && s.length < r.min) return 'minimal ' + r.min + ' digit';
+    if (r.max && s.length > r.max) return 'maksimal ' + r.max + ' digit';
+  }
+  if (r.key === 'nik' && !/^(1[1-9]|[2-9]\d)\d{14}$/.test(s)) return 'format NIK tidak valid';
+  if (r.type === 'date' && r.key === 'sipExpiry' && String(v) < todayStr()) return 'SIP sudah tidak berlaku';
+  return '';
+}
+
+/** Ringkasan kelengkapan untuk mitra & admin. */
+function onboardingStatus_(p) {
+  var data = p.legalData || {};
+  var reqs = reqsFor_(p.types || [p.type], data.businessForm);
+  var items = reqs.map(function (r) {
+    var v = r.key === 'photo' ? p.photo : data[r.key];
+    var err = validateField_(r, v);
+    var ver = (p.verification || {})[r.key] || {};
+    return { key: r.key, step: r.step, label: r.label, required: !!r.required, filled: !err && v !== undefined && v !== '' && v !== false, error: err, review: ver.status || '', note: ver.note || '' };
+  });
+  var missing = items.filter(function (i) { return i.required && !i.filled; });
+  return { items: items, missing: missing.length, complete: missing.length === 0, status: p.onboardingStatus || 'draft' };
+}
+
+/** Simpan isian onboarding (boleh sebagian, sebagai draf). */
+function partners_saveOnboarding(ctx, d) {
+  var p = myPartner_(ctx);
+  if (['submitted', 'verified'].indexOf(p.onboardingStatus) >= 0 && !d.forceEdit) fail('Data sedang/sudah diverifikasi. Hubungi admin untuk perubahan.');
+  var patch = {};
+  if (d.types) {
+    var types = (Array.isArray(d.types) ? d.types : [d.types]).filter(function (t) { return PARTNER_TYPE_INFO[t]; });
+    if (!types.length) fail('Pilih minimal satu jenis layanan');
+    patch.types = types; patch.type = types[0];
+  }
+  var data = p.legalData || {};
+  var allowed = {};
+  PARTNER_REQS.forEach(function (r) { allowed[r.key] = r; });
+  Object.keys(d.fields || {}).forEach(function (k) {
+    if (!allowed[k] || k === 'photo') return;
+    var v = d.fields[k];
+    data[k] = allowed[k].type === 'digits' ? String(v || '').replace(/\D/g, '') : (allowed[k].type === 'check' ? bool(v) : str(v, 300));
+  });
+  patch.legalData = data;
+  if (d.photo !== undefined) { if (d.photo && !/^(https:\/\/|data:image\/)/.test(String(d.photo))) fail('Foto profil tidak valid'); patch.photo = String(d.photo || ''); }
+  ['name', 'bio', 'address', 'city', 'lat', 'lng', 'phone', 'species', 'specialties', 'open24h', 'homeVisit'].forEach(function (k) { if (d[k] !== undefined) patch[k] = typeof d[k] === 'string' ? str(d[k], 500) : d[k]; });
+  if (typeof patch.species === 'string') patch.species = patch.species.split(',').map(function (s) { return s.trim().toLowerCase(); }).filter(String);
+  if (typeof patch.specialties === 'string') patch.specialties = patch.specialties.split(',').map(function (s) { return s.trim(); }).filter(String);
+  // data yang dipakai fitur lain
+  if (data.bankName) patch.bankName = data.bankName;
+  if (data.bankAccount) patch.bankAccount = data.bankAccount;
+  if (data.bankHolder) patch.bankHolder = data.bankHolder;
+  if (data.sipNo) patch.licenseNo = data.sipNo;
+  if (p.onboardingStatus === 'revision' || p.onboardingStatus === 'rejected') patch.onboardingStatus = 'draft';
+  var updated = dbUpdate('Partners', p.id, patch);
+  return { partner: updated, status: onboardingStatus_(updated) };
+}
+
+function partners_onboarding(ctx) {
+  var p = myPartner_(ctx);
+  return { partner: p, status: onboardingStatus_(p), requirements: public_partnerRequirements() };
+}
+
+/** Kirim untuk verifikasi: semua syarat wajib harus lengkap & valid. */
+function partners_submitOnboarding(ctx) {
+  var p = myPartner_(ctx);
+  var st = onboardingStatus_(p);
+  if (!st.complete) fail('Belum lengkap: ' + st.items.filter(function (i) { return i.required && !i.filled; }).map(function (i) { return i.label + (i.error && i.error !== 'wajib diisi' ? ' (' + i.error + ')' : ''); }).slice(0, 4).join('; '));
+  var data = p.legalData || {};
+  if (data.bankHolder && data.legalName && normName_(data.bankHolder) !== normName_(data.legalName)) {
+    fail('Nama pemilik rekening harus sama dengan nama legal (' + data.legalName + '). Gunakan rekening atas nama sendiri/badan usaha.');
+  }
+  var upd = dbUpdate('Partners', p.id, { onboardingStatus: 'submitted', submittedAt: nowIso(), verified: false });
+  notifyAdmins_('Mitra mengajukan verifikasi', p.name + ' — ' + (p.types || [p.type]).map(function (t) { return PARTNER_TYPE_INFO[t].short; }).join(', '), '#/admin/partners/' + p.id);
+  audit(ctx.user.id, 'submit_onboarding', 'Partners', p.id);
+  return { partner: upd, status: onboardingStatus_(upd) };
+}
+
+function normName_(s) { return String(s || '').toUpperCase().replace(/\b(DRH|DR|S\.?KH|M\.?SI|PT|CV)\b\.?/g, '').replace(/[^A-Z]/g, ''); }
+
+/** Admin: detail lengkap untuk peninjauan. */
+function admin_partnerDetail(ctx, d) {
+  var p = dbGet('Partners', d.id, 'Mitra');
+  var u = dbFind('Users', p.userId) || {};
+  audit(ctx.user.id, 'view_partner_docs', 'Partners', p.id);
+  return { partner: p, user: publicUser_(u), status: onboardingStatus_(p), requirements: public_partnerRequirements() };
+}
+
+/**
+ * Admin meninjau per item: items = { key: {status:'ok'|'revise', note} }.
+ * decision: verify (semua wajib harus 'ok') | revision | reject.
+ */
+function admin_reviewPartner(ctx, d) {
+  req(d, ['id', 'decision']);
+  var p = dbGet('Partners', d.id, 'Mitra');
+  var ver = p.verification || {};
+  Object.keys(d.items || {}).forEach(function (k) { ver[k] = { status: d.items[k].status, note: str(d.items[k].note, 300), by: ctx.user.id, at: nowIso() }; });
+  var st = onboardingStatus_(Object.assign({}, p, { verification: ver }));
+  var patch = { verification: ver };
+  if (d.decision === 'verify') {
+    var notOk = st.items.filter(function (i) { return i.required && (!i.filled || (ver[i.key] || {}).status !== 'ok'); });
+    if (notOk.length) fail('Belum semua syarat wajib ditandai sesuai: ' + notOk.map(function (i) { return i.label; }).slice(0, 3).join('; '));
+    patch.onboardingStatus = 'verified'; patch.verified = true; patch.verifiedAt = nowIso();
+    if (d.commissionRate !== undefined) patch.commissionRate = d.commissionRate === '' ? '' : num(d.commissionRate);
+    notify(p.userId, 'info', 'Akun mitra terverifikasi', 'Selamat! Layananmu kini tampil di aplikasi. Atur layanan & jadwal.', '#/p/home');
+  } else if (d.decision === 'revision') {
+    patch.onboardingStatus = 'revision'; patch.verified = false; patch.online = false;
+    notify(p.userId, 'info', 'Perlu perbaikan data mitra', str(d.note, 300) || 'Periksa catatan pada item yang ditandai.', '#/p/onboarding');
+  } else if (d.decision === 'reject') {
+    patch.onboardingStatus = 'rejected'; patch.verified = false; patch.online = false;
+    notify(p.userId, 'info', 'Pendaftaran mitra ditolak', str(d.note, 300), '#/p/onboarding');
+  } else fail('Keputusan tidak valid');
+  audit(ctx.user.id, 'review_partner_' + d.decision, 'Partners', p.id, d.note);
+  var upd = dbUpdate('Partners', p.id, patch);
+  return { partner: upd, status: onboardingStatus_(upd) };
+}
+
+/** Trigger harian: SIP DRH yang akan/sudah habis. */
+function checkLicenseExpiry_() {
+  var soon = addDays(todayStr(), 30);
+  dbAll('Partners', function (p) { return bool(p.verified) && p.legalData && p.legalData.sipExpiry; }).forEach(function (p) {
+    var exp = p.legalData.sipExpiry;
+    if (exp < todayStr()) {
+      dbUpdate('Partners', p.id, { verified: false, online: false, onboardingStatus: 'revision', verification: Object.assign({}, p.verification || {}, { sipExpiry: { status: 'revise', note: 'SIP DRH sudah habis masa berlaku', at: nowIso() } }) });
+      notify(p.userId, 'info', 'SIP DRH habis masa berlaku', 'Akun dinonaktifkan sementara. Unggah SIP terbaru untuk verifikasi ulang.', '#/p/onboarding');
+      notifyAdmins_('SIP DRH mitra habis', p.name, '#/admin/partners/' + p.id);
+    } else if (exp <= soon) {
+      notify(p.userId, 'reminder', 'SIP DRH akan habis ' + exp, 'Perpanjang di DPMPTSP setempat dan unggah dokumen baru.', '#/p/onboarding');
+    }
+  });
+}
+
+/* ---- 07_PetId.gs ---- */
+/**
+ * KARTU ID DIGITAL HEWAN — satu nomor untuk semua layanan.
+ *
+ * Nomor ID (14 digit): WWWW S YYMM NNNN C
+ *   WWWW = kode wilayah Kemendagri kabupaten/kota pemilik saat mendaftar (Bali: 5101–5108, 5171; lainnya 0000)
+ *   S    = kode spesies (1 kucing, 2 anjing, 3 kelinci, 4 burung, 5 hamster, 6 reptil, 7 ikan, 9 lainnya)
+ *   YYMM = tahun & bulan pendaftaran
+ *   NNNN = nomor urut dalam kelompok wilayah-spesies-bulan
+ *   C    = check digit Luhn (mendeteksi salah ketik)
+ * Di mode multi-kota nomor diawali kode server, mis. DPS-51712261200013.
+ *
+ * Dua jenis QR:
+ *   - QR STATIS di kartu (boleh dicetak/dibagikan): tautan publik #/id/<nomor> → profil terbatas & tombol "Saya menemukan hewan ini".
+ *     Memindai QR statis TIDAK membuka rekam medis; mitra harus meminta izin pemilik.
+ *   - QR LAYANAN dinamis di aplikasi (berlaku 10 menit, ditandatangani): ditunjukkan pemilik di klinik → dipindai mitra →
+ *     akses rekam medis 30 hari. Menunjukkan QR ini = persetujuan pemilik.
+ */
+
+var REGION_CODES = { denpasar: '5171', badung: '5103', gianyar: '5104', tabanan: '5102', buleleng: '5108', karangasem: '5107', bangli: '5106', klungkung: '5105', jembrana: '5101' };
+var SPECIES_CODES = { kucing: '1', anjing: '2', kelinci: '3', burung: '4', hamster: '5', reptil: '6', ikan: '7' };
+
+function luhnDigit_(digits) {
+  var sum = 0, dbl = true;
+  for (var i = digits.length - 1; i >= 0; i--) {
+    var n = Number(digits.charAt(i));
+    if (dbl) { n *= 2; if (n > 9) n -= 9; }
+    sum += n; dbl = !dbl;
+  }
+  return String((10 - (sum % 10)) % 10);
+}
+
+function luhnValid_(digits) { return /^\d{14}$/.test(digits) && luhnDigit_(digits.slice(0, 13)) === digits.charAt(13); }
+
+/** Normalisasi masukan pengguna: "5171 1 2612 0001 3", "dps-5171..." → bentuk kanonik. */
+function normalizePetNo_(input) {
+  var s = String(input || '').toUpperCase().trim();
+  var m = s.match(/#\/ID\/([A-Z0-9-]+)/); // tautan dari QR statis
+  if (m) s = m[1];
+  var pre = s.match(/^([A-Z]{3})[\s-]*/);
+  var prefix = pre ? pre[1] : '';
+  var digits = s.replace(/^([A-Z]{3})/, '').replace(/\D/g, '');
+  if (digits.length !== 14) return { ok: false, code: s, legacy: s.replace(/[\s]/g, '') };
+  return { ok: luhnValid_(digits), digits: digits, code: (prefix ? prefix + '-' : '') + digits };
+}
+
+function newPetNo_(pet, ownerCity) {
+  var region = REGION_CODES[String(ownerCity || '').toLowerCase().replace(/^(kota|kab\.?|kabupaten)\s+/, '')] || '0000';
+  var sp = SPECIES_CODES[String(pet.species || '').toLowerCase()] || '9';
+  var yymm = Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd').replace(/^\d\d(\d\d)-(\d\d).*/, '$1$2');
+  var base = region + sp + yymm;
+  var pfx = isSharded() ? SHARD() + '-' : '';
+  var max = 0;
+  dbAll('Pets').forEach(function (p) {
+    var c = String(p.shareCode || '').replace(/^[A-Z]{3}-/, '');
+    if (c.indexOf(base) === 0 && c.length === 14) max = Math.max(max, Number(c.slice(9, 13)));
+  });
+  var body = base + ('0000' + (max + 1)).slice(-4);
+  return pfx + body + luhnDigit_(body);
+}
+
+function formatPetNo(code) {
+  var m = String(code || '').match(/^(?:([A-Z]{3})-)?(\d{4})(\d)(\d{4})(\d{4})(\d)$/);
+  return m ? (m[1] ? m[1] + ' ' : '') + [m[2], m[3], m[4], m[5], m[6]].join(' ') : String(code || '');
+}
+
+function findPetByNo_(code) {
+  var n = normalizePetNo_(code);
+  if (n.ok) return dbFirst('Pets', { shareCode: n.code });
+  return n.legacy ? dbFirst('Pets', { shareCode: n.legacy }) : null; // kode lama 8 karakter
+}
+
+/* ------------------------------ QR layanan (dinamis) ------------------------------ */
+
+function qrToken_(pet) {
+  var exp = Date.now() + num(setting('id_qr_minutes'), 10) * 60000;
+  var sig = hmacHex_('qr|' + pet.shareCode + '|' + exp).slice(0, 20);
+  return 'PCID1.' + pet.shareCode + '.' + exp.toString(36) + '.' + sig;
+}
+
+function parseQrToken_(s) {
+  var m = String(s || '').trim().match(/^PCID1\.([A-Z]{3}-)?(\d{14})\.([0-9a-z]+)\.([0-9a-f]{20})$/);
+  if (!m) return null;
+  var code = (m[1] || '') + m[2], exp = parseInt(m[3], 36);
+  var valid = hmacHex_('qr|' + code + '|' + exp).slice(0, 20) === m[4];
+  return { code: code, exp: exp, valid: valid, expired: exp < Date.now() };
+}
+
+/** Pemilik: data kartu + QR layanan yang berlaku singkat. */
+function pets_idCard(ctx, d) {
+  var pet = dbGet('Pets', d.id, 'Hewan');
+  if (pet.ownerId !== ctx.user.id) fail('Bukan hewan milikmu', 403);
+  if (!/^(?:[A-Z]{3}-)?\d{14}$/.test(pet.shareCode)) pet = dbUpdate('Pets', pet.id, { shareCode: newPetNo_(pet, ctx.user.city) }); // migrasi kode lama
+  var rabies = newest(dbAll('Vaccinations', function (v) { return v.petId === pet.id && /rabies/i.test(v.name); }), 'date')[0] || null;
+  return {
+    pet: pick(pet, ['id', 'name', 'species', 'breed', 'sex', 'birthDate', 'color', 'microchip', 'photo', 'sterilized', 'allergies', 'createdAt']),
+    number: pet.shareCode, numberFormatted: formatPetNo(pet.shareCode),
+    owner: { name: ctx.user.name, city: ctx.user.city || '' },
+    rabies: rabies ? { date: rabies.date, nextDue: rabies.nextDue, valid: !!(rabies.nextDue ? rabies.nextDue >= todayStr() : addDays(rabies.date, 365) >= todayStr()) } : null,
+    issuer: setting('appName') + ' · ' + setting('region_name'),
+    publicUrl: String(setting('frontendUrl')).replace(/#.*$/, '') + '#/id/' + pet.shareCode,
+    serviceQr: qrToken_(pet), serviceQrExpiresAt: new Date(Date.now() + num(setting('id_qr_minutes'), 10) * 60000).toISOString(),
+    requests: dbAll('AccessRequests', function (r) { return r.petId === pet.id && r.status === 'pending'; })
+  };
+}
+
+/**
+ * Mitra memindai QR / mengetik nomor ID.
+ * - QR layanan sah → akses 30 hari + rekam medis lengkap.
+ * - Nomor ID / QR statis → profil terbatas; bila belum punya akses, mitra bisa meminta izin pemilik.
+ */
+function pets_scan(ctx, d) {
+  req(d, ['code']);
+  var raw = String(d.code).trim();
+  var tok = parseQrToken_(raw);
+  var code = tok ? tok.code : (normalizePetNo_(raw).code || raw);
+  var fw = forwardRme_(ctx, 'pets.scan', code, d); if (fw !== undefined) return fw;
+  var partner = ctx.partner || myPartner_(ctx);
+  if (!bool(partner.verified)) fail('Akun mitra belum terverifikasi', 403);
+  if (tok) {
+    if (!tok.valid) fail('QR tidak sah', 403);
+    if (tok.expired) fail('QR layanan kedaluwarsa. Minta pemilik membuka ulang kartu ID di aplikasi.', 410);
+    var pet = findPetByNo_(tok.code);
+    if (!pet) fail('Hewan tidak ditemukan', 404);
+    grantAccessLocal_(pet, partner, 30, 'qr');
+    notify(pet.ownerId, 'info', partner.name + ' membuka rekam medis ' + pet.name, 'Melalui pemindaian QR layanan. Akses berlaku 30 hari; cabut kapan saja di menu Akses.', '#/pets/' + pet.id + '?t=akses');
+    audit(ctx.user.id, 'scan_qr', 'Pets', pet.id, partner.id);
+    var full = pets_get(ctx, { id: pet.id }); full.via = 'qr'; return full;
+  }
+  var n = normalizePetNo_(raw);
+  if (!n.ok && !/^[A-Z0-9]{8}$/.test(n.legacy || '')) fail('Nomor ID tidak valid. Periksa kembali 14 digit pada kartu.');
+  var p2 = findPetByNo_(raw);
+  if (!p2) fail('Hewan dengan nomor ini tidak ditemukan', 404);
+  if (petAccess_(ctx, p2)) { var f2 = pets_get(ctx, { id: p2.id }); f2.via = 'id'; return f2; }
+  var pending = dbAll('AccessRequests', function (r) { return r.petId === p2.id && r.partnerId === partner.id && r.status === 'pending'; })[0];
+  return { locked: true, pet: pick(p2, ['id', 'name', 'species', 'breed', 'sex', 'photo', 'shareCode']), numberFormatted: formatPetNo(p2.shareCode), requestPending: !!pending, message: 'Minta pemilik menunjukkan QR layanan di aplikasi, atau kirim permintaan akses.' };
+}
+
+function pets_requestAccess(ctx, d) {
+  req(d, ['code']);
+  var fw = forwardRme_(ctx, 'pets.requestAccess', normalizePetNo_(d.code).code || d.code, d); if (fw !== undefined) return fw;
+  var partner = ctx.partner || myPartner_(ctx);
+  var pet = findPetByNo_(d.code);
+  if (!pet) fail('Hewan tidak ditemukan', 404);
+  var ex = dbAll('AccessRequests', function (r) { return r.petId === pet.id && r.partnerId === partner.id && r.status === 'pending'; })[0];
+  if (ex) return ex;
+  var r = dbInsert('AccessRequests', { petId: pet.id, partnerId: partner.id, partnerName: partner.name, reason: str(d.reason, 200), status: 'pending' });
+  notify(pet.ownerId, 'info', partner.name + ' meminta akses rekam medis ' + pet.name, str(d.reason, 120) || 'Setujui bila kamu sedang/akan dilayani mitra ini.', '#/pets/' + pet.id + '?t=akses');
+  return r;
+}
+
+function pets_respondAccess(ctx, d) {
+  req(d, ['id']);
+  var r = dbGet('AccessRequests', d.id, 'Permintaan');
+  var pet = dbGet('Pets', r.petId);
+  if (pet.ownerId !== ctx.user.id) fail('Tidak punya akses', 403);
+  if (r.status !== 'pending') fail('Permintaan sudah diproses');
+  var approve = bool(d.approve);
+  dbUpdate('AccessRequests', r.id, { status: approve ? 'approved' : 'denied' });
+  if (approve) grantAccessLocal_(pet, { id: r.partnerId, name: r.partnerName }, 30, 'request');
+  var partnerUser = isLocalId(r.partnerId) ? (dbFind('Partners', r.partnerId) || {}).userId : '';
+  if (partnerUser) notify(partnerUser, 'info', 'Permintaan akses ' + (approve ? 'disetujui' : 'ditolak'), pet.name + ' (' + formatPetNo(pet.shareCode) + ')', '#/p/patients');
+  return dbFind('AccessRequests', r.id);
+}
+
+function pets_accessRequests(ctx) {
+  var mine = dbWhere('Pets', { ownerId: ctx.user.id }).map(function (p) { return p.id; });
+  return newest(dbAll('AccessRequests', function (r) { return mine.indexOf(r.petId) >= 0 && r.status === 'pending'; }));
+}
+
+/* ------------------------------ Halaman publik ------------------------------ */
+
+/** Profil terbatas dari QR statis: tanpa rekam medis, tanpa kontak pemilik. */
+function public_petCard(ctx, d) {
+  var pet = findPetByNo_(d.no);
+  if (!pet || bool(pet.deceased)) fail('Kartu tidak ditemukan', 404);
+  var rabies = newest(dbAll('Vaccinations', function (v) { return v.petId === pet.id && /rabies/i.test(v.name); }), 'date')[0];
+  var lost = dbAll('LostFound', function (x) { return x.petId === pet.id && x.type === 'lost' && x.status === 'open'; })[0];
+  var owner = dbFind('Users', pet.ownerId) || {};
+  return {
+    name: pet.name, species: pet.species, breed: pet.breed, sex: pet.sex, color: pet.color, photo: pet.photo,
+    numberFormatted: formatPetNo(pet.shareCode), registeredCity: owner.city || '', issuer: setting('appName'),
+    rabies: rabies ? { date: rabies.date, valid: !!(rabies.nextDue ? rabies.nextDue >= todayStr() : addDays(rabies.date, 365) >= todayStr()) } : null,
+    lost: lost ? { since: String(lost.createdAt).slice(0, 10), lastSeen: lost.lastSeen } : null
+  };
+}
+
+/** Penemu hewan mengirim pesan ke pemilik (tanpa login). Dibatasi 5 pesan/jam per hewan. */
+function public_reportFound(ctx, d) {
+  req(d, ['no', 'name', 'phone']);
+  var pet = findPetByNo_(d.no);
+  if (!pet) fail('Kartu tidak ditemukan', 404);
+  var cache = CacheService.getScriptCache(), key = 'found_' + pet.id, n = num(cache.get(key));
+  if (n >= 5) fail('Terlalu banyak laporan. Coba lagi nanti.', 429);
+  cache.put(key, String(n + 1), 3600);
+  var msg = 'Penemu: ' + str(d.name, 60) + ' · ' + str(d.phone, 20) + (d.location ? ' · Lokasi: ' + str(d.location, 120) : '') + (d.message ? ' · "' + str(d.message, 200) + '"' : '');
+  notify(pet.ownerId, 'reminder', 'Seseorang menemukan ' + pet.name + '!', msg, '#/pets/' + pet.id);
+  var owner = dbFind('Users', pet.ownerId);
+  if (owner) sendEmail_(owner.email, 'Seseorang menemukan ' + pet.name, msg + '\nHubungi penemu secepatnya.');
+  audit('', 'found_report', 'Pets', pet.id, msg.slice(0, 200));
+  return { sent: true };
+}
+
 /* ---- 10_Pets.gs ---- */
 /** Profil hewan, RME-H (rekam medis elektronik hewan), vaksin, resep, pengingat, file. */
 
@@ -1116,6 +1601,7 @@ function pets_get(ctx, d) {
   var pet = getPetChecked_(ctx, d.id);
   if (ctx.user.role === 'admin') audit(ctx.user.id, 'read_rme', 'Pets', pet.id);
   pet.age = ageText(pet.birthDate);
+  pet.numberFormatted = formatPetNo(pet.shareCode);
   pet.owner = pick(dbFind('Users', pet.ownerId) || {}, ['id', 'name', 'phone', 'city']);
   var partnerName = partnerNameMap_();
   var records = newest(dbWhere('MedicalRecords', { petId: pet.id }), 'visitDate').map(function (r) { r.partnerName = r.partnerName || partnerName[r.partnerId] || ''; return r; });
@@ -1134,6 +1620,7 @@ function pets_get(ctx, d) {
     reminders: dbWhere('Reminders', { petId: pet.id }).filter(function (r) { return !bool(r.done); }).sort(function (a, b) { return String(a.dueDate).localeCompare(String(b.dueDate)); })
   };
   if (pet.ownerId === ctx.user.id) {
+    out.requests = dbAll('AccessRequests', function (r) { return r.petId === pet.id && r.status === 'pending'; });
     out.access = dbAll('PetAccess', function (a) { return a.petId === pet.id && !bool(a.revoked) && (!a.until || a.until >= todayStr()); }).map(function (a) { a.partnerName = a.partnerName || partnerName[a.partnerId] || ''; return a; });
   }
   return out;
@@ -1157,7 +1644,7 @@ function pets_save(ctx, d) {
     return updated;
   }
   patch.ownerId = ctx.user.id;
-  patch.shareCode = newShareCode_();
+  patch.shareCode = newPetNo_(patch, ctx.user.city);
   patch.home = SHARD();
   var created = dbInsert('Pets', patch);
   if (patch.weightKg) dbInsert('Weights', { petId: created.id, date: todayStr(), weightKg: num(patch.weightKg) });
@@ -1301,7 +1788,7 @@ function prescriptions_save(ctx, d) {
   var fw = forwardRme_(ctx, 'prescriptions.save', d.petId, d); if (fw !== undefined) return fw;
   var pet = getPetChecked_(ctx, d.petId);
   var partner = myPartner_(ctx);
-  if (partner.type !== 'vet' && partner.type !== 'clinic') fail('Hanya dokter hewan/klinik yang dapat menulis resep', 403);
+  if (!isMedic_(partner)) fail('Hanya dokter hewan/klinik yang dapat menulis resep', 403);
   var items = (d.items || []).filter(function (i) { return i && i.name; }).slice(0, 20);
   if (!items.length) fail('Resep kosong');
   var warnings = drugWarnings_(pet, items);
@@ -1387,7 +1874,7 @@ function files_get(ctx, d) {
 /** Mitra (dokter, klinik, groomer, hotel, toko, lab), layanan, jadwal & kuota, ulasan. */
 
 function partnerCard_(p) {
-  return pick(p, ['id', 'type', 'name', 'city', 'address', 'photo', 'rating', 'ratingCount', 'online', 'chatPrice', 'specialties', 'species', 'open24h', 'homeVisit', 'bio', 'lat', 'lng', 'verified']);
+  return pick(p, ['id', 'type', 'types', 'name', 'city', 'address', 'photo', 'rating', 'ratingCount', 'online', 'chatPrice', 'specialties', 'species', 'open24h', 'homeVisit', 'bio', 'lat', 'lng', 'verified']);
 }
 
 function partners_search(ctx, d) {
@@ -1400,7 +1887,7 @@ function partners_search(ctx, d) {
   }
   var rows = dbAll('Partners', function (p) {
     if (!bool(p.verified)) return false;
-    if (d.type && p.type !== d.type) return false;
+    if (d.type && !hasType_(p, d.type)) return false;
     if (categoryPartners && !categoryPartners[p.id]) return false;
     if (city && String(p.city).toLowerCase().indexOf(city) < 0) return false;
     if (d.open24h && !bool(p.open24h)) return false;
@@ -1437,7 +1924,7 @@ function partners_get(ctx, d) {
       r.userName = String((dbFind('Users', r.userId) || {}).name || 'Pengguna').split(' ')[0];
       return r;
     }),
-    products: p.type === 'shop' || p.type === 'clinic' ? dbAll('Products', function (x) { return x.partnerId === p.id && bool(x.active) && bool(x.listed); }).slice(0, 30) : [],
+    products: hasAnyType_(p, ['shop', 'pharmacy', 'clinic', 'vet']) ? dbAll('Products', function (x) { return x.partnerId === p.id && bool(x.active) && bool(x.listed); }).slice(0, 30) : [],
     events: dbAll('Events', function (e) { return e.partnerId === p.id && bool(e.active) && e.date >= todayStr(); })
   };
 }
@@ -1449,17 +1936,13 @@ function partners_me(ctx) {
 
 function partners_update(ctx, d) {
   var p = myPartner_(ctx);
-  var fields = ['name', 'city', 'address', 'lat', 'lng', 'phone', 'bio', 'licenseNo', 'licenseFileId', 'specialties', 'species', 'open24h', 'homeVisit', 'chatPrice', 'bankName', 'bankAccount', 'bankHolder', 'photo'];
+  // Data legal & rekening hanya lewat partners.saveOnboarding (diverifikasi admin), bukan di sini.
+  var fields = ['name', 'city', 'address', 'lat', 'lng', 'phone', 'bio', 'specialties', 'species', 'open24h', 'homeVisit', 'chatPrice', 'photo'];
   var patch = pick(d, fields);
-  ['name', 'city', 'address', 'phone', 'bio', 'licenseNo', 'bankName', 'bankAccount', 'bankHolder'].forEach(function (k) { if (patch[k] !== undefined) patch[k] = str(patch[k], 500); });
+  ['name', 'city', 'address', 'phone', 'bio'].forEach(function (k) { if (patch[k] !== undefined) patch[k] = str(patch[k], 500); });
   if (typeof patch.specialties === 'string') patch.specialties = patch.specialties.split(',').map(function (s) { return s.trim(); }).filter(String);
   if (typeof patch.species === 'string') patch.species = patch.species.split(',').map(function (s) { return s.trim().toLowerCase(); }).filter(String);
   if (patch.chatPrice !== undefined) patch.chatPrice = Math.max(0, num(patch.chatPrice));
-  // Mengubah nomor izin membuat status verifikasi diperiksa ulang
-  if (patch.licenseNo !== undefined && patch.licenseNo !== p.licenseNo && bool(p.verified)) {
-    patch.verified = false;
-    notifyAdmins_('Mitra mengubah nomor izin', p.name, '#/admin/partners');
-  }
   return dbUpdate('Partners', p.id, patch);
 }
 
@@ -1758,7 +2241,7 @@ function bookings_complete(ctx, d) {
   if (['paid', 'checked_in'].indexOf(b.status) < 0) fail('Status booking: ' + b.status);
   dbUpdate('Bookings', b.id, { status: 'done', partnerNotes: str(d.partnerNotes, 1000), beforePhoto: str(d.beforePhoto), afterPhoto: str(d.afterPhoto) });
   var pet = dbFind('Pets', b.petId);
-  if (d.record && (p.type === 'vet' || p.type === 'clinic')) {
+  if (d.record && isMedic_(p)) {
     var rec = d.record; rec.petId = b.petId; rec.type = rec.type || 'visit'; rec.refType = 'booking'; rec.refId = b.id;
     records_save(ctx, rec);
   } else if (['grooming', 'hotel', 'sitter'].indexOf(b.category) >= 0) {
@@ -1791,12 +2274,13 @@ function bookings_walkIn(ctx, d) {
   var p = myPartner_(ctx);
   if (!bool(p.verified)) fail('Akun belum diverifikasi');
   var pet;
-  if (d.shareCode && !isLocalId(str(d.shareCode).toUpperCase())) {
-    var att = callShard(shardOf(str(d.shareCode).toUpperCase()), 'walkinAttach', { shareCode: d.shareCode, partner: { id: p.id, name: p.name } });
+  if (d.shareCode) d.shareCode = normalizePetNo_(d.shareCode).code || str(d.shareCode).toUpperCase();
+  if (d.shareCode && !isLocalId(d.shareCode)) {
+    var att = callShard(shardOf(d.shareCode), 'walkinAttach', { shareCode: d.shareCode, partner: { id: p.id, name: p.name } });
     pet = upsertShadowPet_(att.pet);
   } else if (d.shareCode) {
-    pet = dbFirst('Pets', { shareCode: str(d.shareCode).toUpperCase() });
-    if (!pet) fail('Kode hewan tidak ditemukan');
+    pet = findPetByNo_(d.shareCode);
+    if (!pet) fail('Nomor ID hewan tidak ditemukan');
   } else {
     req(d, ['ownerName', 'ownerPhone', 'petName', 'species']);
     var phone = str(d.ownerPhone, 20);
@@ -1809,7 +2293,9 @@ function bookings_walkIn(ctx, d) {
       });
       if (d.ownerEmail) registerInMaster_(str(d.ownerEmail).toLowerCase(), false);
     }
-    pet = dbInsert('Pets', { ownerId: owner.id, name: str(d.petName, 60), species: str(d.species, 30), breed: str(d.breed, 60), sex: str(d.sex), shareCode: newShareCode_(), weightKg: num(d.weightKg) || '', home: SHARD() });
+    var newPet = { ownerId: owner.id, name: str(d.petName, 60), species: str(d.species, 30), breed: str(d.breed, 60), sex: str(d.sex), weightKg: num(d.weightKg) || '', home: SHARD() };
+    newPet.shareCode = newPetNo_(newPet, owner.city || p.city);
+    pet = dbInsert('Pets', newPet);
     generateReminders_(pet);
   }
   var service = d.serviceId ? dbGet('Services', d.serviceId) : null;
@@ -1824,13 +2310,30 @@ function bookings_walkIn(ctx, d) {
 }
 
 /* ---- 13_Consult.gs ---- */
-/** Konsultasi chat & video dengan dokter hewan, plus triase gejala berbasis aturan. */
+/**
+ * Konsultasi chat & video dengan dokter hewan + DISPATCH ala Halodoc/Gojek:
+ *  1. Pemilik memilih dokter tertentu ATAU "dokter mana saja yang tersedia", dan waktu: sekarang atau slot terjadwal.
+ *  2. Setelah bayar (dan saat slot tiba), dokter pilihan mendapat tawaran. Jika tidak merespons dalam
+ *     `dispatch_seconds` (bawaan 30 detik), tawaran dibuka ke SEMUA dokter yang online & sesuai spesies.
+ *  3. Dokter pertama yang menekan "Ambil" mendapatkan konsultasi (dikunci, tidak bisa dobel).
+ *  Pembayaran dikunci di escrow; bagian dokter dicatat atas nama dokter yang benar-benar melayani.
+ */
+
+function dispatchSeconds_() { return num(setting('dispatch_seconds'), 30); }
+function secondsSince_(iso) { return iso ? (Date.now() - new Date(iso).getTime()) / 1000 : Infinity; }
+
+/** Dokter yang boleh menerima tawaran konsultasi ini sekarang. */
+function eligibleVet_(p, c, petSpecies) {
+  if (!isMedic_(p) || !bool(p.verified) || num(p.chatPrice) <= 0 || !bool(p.online)) return false;
+  if (petSpecies && (p.species || []).length && p.species.indexOf(petSpecies) < 0) return false;
+  if ((c.declinedBy || []).indexOf(p.id) >= 0) return false;
+  return true;
+}
 
 function consult_vets(ctx, d) {
   var rows = dbAll('Partners', function (p) {
-    if (p.type !== 'vet' && p.type !== 'clinic') return false;
-    if (!bool(p.verified) || num(p.chatPrice) <= 0) return false;
-    if (d.onlineOnly !== false && !bool(p.online)) return false;
+    if (!isMedic_(p) || !bool(p.verified) || num(p.chatPrice) <= 0) return false;
+    if (!d.includeOffline && !bool(p.online)) return false;
     if (d.category && d.category !== 'umum' && (p.specialties || []).join(' ').toLowerCase().indexOf(String(d.category).toLowerCase()) < 0) return false;
     if (d.species && (p.species || []).length && p.species.indexOf(d.species) < 0) return false;
     return true;
@@ -1839,54 +2342,133 @@ function consult_vets(ctx, d) {
   return rows.map(partnerCard_);
 }
 
+/** Info untuk layar pilih dokter: harga "dokter mana saja" & jumlah dokter online. */
+function consult_options(ctx, d) {
+  var online = dbAll('Partners', function (p) { return isMedic_(p) && bool(p.verified) && bool(p.online) && num(p.chatPrice) > 0; });
+  return { anyPrice: num(setting('consult_any_price')), onlineCount: online.length, dispatchSeconds: dispatchSeconds_(), slotStart: 7, slotEnd: 22 };
+}
+
 function consult_create(ctx, d) {
-  req(d, ['partnerId', 'petId', 'complaint']);
+  req(d, ['petId', 'complaint']);
   if (!bool(d.consent)) fail('Setujui pembagian rekam medis ke dokter untuk melanjutkan');
-  var vet = dbGet('Partners', d.partnerId, 'Dokter');
-  if (!bool(vet.verified) || num(vet.chatPrice) <= 0) fail('Dokter tidak menerima konsultasi');
-  if (!bool(vet.online)) fail('Dokter sedang offline. Pilih dokter lain yang online.');
+  var vet = null, price;
+  if (d.partnerId) {
+    vet = dbGet('Partners', d.partnerId, 'Dokter');
+    if (!bool(vet.verified) || num(vet.chatPrice) <= 0 || !isMedic_(vet)) fail('Dokter tidak menerima konsultasi');
+    price = num(vet.chatPrice);
+  } else {
+    price = num(setting('consult_any_price'));
+  }
+  var scheduledAt = '';
+  if (d.scheduledAt) {
+    var t = new Date(d.scheduledAt).getTime();
+    if (isNaN(t) || t < Date.now() - 60000) fail('Waktu jadwal sudah lewat');
+    if (t > Date.now() + 7 * 864e5) fail('Jadwal maksimal 7 hari ke depan');
+    scheduledAt = new Date(t).toISOString();
+  }
   var pet = ensurePet_(ctx, d.petId);
   if (pet.ownerId !== ctx.user.id) fail('Bukan hewan milikmu', 403);
-  var price = num(vet.chatPrice);
   var disc = applyDiscounts_(ctx.user, price, 'consult_chat', d);
   var amount = Math.max(0, price - disc.discount);
   var c = dbInsert('Consultations', {
-    ownerId: ctx.user.id, petId: pet.id, partnerId: vet.id, status: 'pending_payment', complaint: str(d.complaint, 2000),
-    category: str(d.category) || 'umum', amount: amount, discount: disc.discount,
-    commission: Math.round(price * commissionRate_(vet, 'consult_chat')), consent: true
+    ownerId: ctx.user.id, petId: pet.id, partnerId: '', requestedPartnerId: vet ? vet.id : '', mode: vet ? 'direct' : 'any',
+    scheduledAt: scheduledAt, stage: 'pending', status: 'pending_payment', complaint: str(d.complaint, 2000),
+    category: str(d.category) || 'umum', amount: amount, discount: disc.discount, commission: 0, consent: true, declinedBy: []
   });
   consumeDiscounts_(ctx.user, disc);
   if (d.fileId) dbInsert('Messages', { consultationId: c.id, senderId: ctx.user.id, text: '(lampiran keluhan)', fileId: str(d.fileId) });
-  var pay = payments_create_(ctx.user, 'consult', c.id, amount, 'Konsultasi ' + vet.name + ' untuk ' + pet.name);
+  var pay = payments_create_(ctx.user, 'consult', c.id, amount, 'Konsultasi ' + (vet ? vet.name : 'dokter hewan tersedia') + ' untuk ' + pet.name);
   return { consultation: dbFind('Consultations', c.id), payment: pay };
 }
 
 function consult_onPaid_(c) {
   dbUpdate('Consultations', c.id, { status: 'waiting' });
-  var vet = dbFind('Partners', c.partnerId);
+  c = dbFind('Consultations', c.id);
+  if (c.scheduledAt && c.scheduledAt > nowIso()) {
+    dbUpdate('Consultations', c.id, { stage: 'scheduled' });
+    if (c.requestedPartnerId) {
+      var v = dbFind('Partners', c.requestedPartnerId);
+      if (v) notify(v.userId, 'transaction', 'Konsultasi terjadwal ' + c.scheduledAt.slice(0, 16).replace('T', ' '), 'Pasien memilih Anda. Tawaran aktif saat jadwal tiba.', '#/p/consults');
+    }
+    return;
+  }
+  startDispatch_(c);
+}
+
+/** Mulai tawaran: ke dokter pilihan (30 detik) atau langsung ke semua dokter tersedia. */
+function startDispatch_(c) {
+  if (c.mode === 'direct' && c.requestedPartnerId) {
+    dbUpdate('Consultations', c.id, { stage: 'offered', offeredAt: nowIso() });
+    var vet = dbFind('Partners', c.requestedPartnerId), pet = dbFind('Pets', c.petId) || {};
+    if (vet) {
+      notify(vet.userId, 'transaction', 'Konsultasi baru — terima dalam ' + dispatchSeconds_() + ' detik', pet.name + ' (' + pet.species + '): ' + String(c.complaint).slice(0, 80), '#/p/consults');
+      try { sendEmail_(dbFind('Users', vet.userId).email, 'Konsultasi baru menunggu', 'Pasien ' + pet.name + ' menunggu. Buka aplikasi mitra untuk menerima.'); } catch (e) { }
+    }
+  } else {
+    broadcastConsult_(c);
+  }
+}
+
+function broadcastConsult_(c) {
+  dbUpdate('Consultations', c.id, { stage: 'broadcast', broadcastAt: nowIso(), offeredAt: c.offeredAt || nowIso() });
   var pet = dbFind('Pets', c.petId) || {};
-  ledgerHold_(vet.id, 'consult', c.id, num(c.amount) + num(c.discount), c.commission);
-  grantAccess_(pet, vet, 30, 'consult');
-  notify(vet.userId, 'transaction', 'Konsultasi baru menunggu', pet.name + ' (' + pet.species + '): ' + String(c.complaint).slice(0, 80), '#/p/consults/' + c.id);
-  try { sendEmail_(dbFind('Users', vet.userId).email, 'Konsultasi baru menunggu', 'Pasien ' + pet.name + ' menunggu. Buka aplikasi mitra untuk menerima.'); } catch (e) { }
+  var vets = dbAll('Partners', function (p) { return eligibleVet_(p, c, pet.species); });
+  vets.forEach(function (v) { notify(v.userId, 'transaction', 'Konsultasi terbuka — siapa cepat dia dapat', pet.name + ' (' + pet.species + '): ' + String(c.complaint).slice(0, 80), '#/p/consults'); });
+  dbInsert('Messages', { consultationId: c.id, senderId: 'system', text: c.mode === 'direct' ? 'Dokter pilihan belum merespons. Konsultasi ditawarkan ke ' + vets.length + ' dokter lain yang tersedia.' : 'Mencari dokter yang tersedia (' + vets.length + ' online)…' });
+}
+
+var _HAS_LOCK = false;
+
+function needsTick_(c) {
+  if (!c || c.status !== 'waiting') return false;
+  if (c.stage === 'scheduled') return !!c.scheduledAt && c.scheduledAt <= nowIso();
+  if (c.stage === 'offered') return secondsSince_(c.offeredAt) >= dispatchSeconds_();
+  return false;
+}
+
+/** Maju ke tahap berikutnya bila waktunya tiba. Aman dipanggil dari permintaan baca (polling). */
+function dispatchTick_(c) {
+  if (!needsTick_(c)) return c;
+  var lock = null;
+  if (!_HAS_LOCK) { lock = LockService.getScriptLock(); if (!lock.tryLock(8000)) return c; }
+  try {
+    delete _DB.Consultations; delete _DB.Messages; delete _DB.Notifications;
+    var f = dbFind('Consultations', c.id);
+    if (needsTick_(f)) { if (f.stage === 'scheduled') startDispatch_(f); else broadcastConsult_(f); }
+    flushOutbox_();
+    return dbFind('Consultations', c.id);
+  } finally { if (lock) lock.releaseLock(); }
 }
 
 function consultChecked_(ctx, id) {
-  var c = dbGet('Consultations', id, 'Konsultasi');
+  var c = dispatchTick_(dbGet('Consultations', id, 'Konsultasi'));
   if (ctx.user.role === 'admin' || c.ownerId === ctx.user.id) return c;
-  if (ctx.user.role === 'partner' && myPartner_(ctx).id === c.partnerId) return c;
+  if (ctx.user.role === 'partner') {
+    var me = myPartner_(ctx);
+    if (me.id === c.partnerId) return c;
+    if (c.status === 'waiting' && !c.partnerId) {
+      if (c.requestedPartnerId === me.id) return c;
+      if (c.stage === 'broadcast' && eligibleVet_(me, c, (dbFind('Pets', c.petId) || {}).species)) return c;
+    }
+  }
   fail('Tidak punya akses', 403);
 }
 
 function consultView_(c) {
-  var vet = dbFind('Partners', c.partnerId) || {};
+  var vet = dbFind('Partners', c.partnerId || c.requestedPartnerId) || {};
   var pet = dbFind('Pets', c.petId) || {};
   var owner = dbFind('Users', c.ownerId) || {};
-  c.vetName = vet.name; c.vetPhoto = vet.photo; c.petName = pet.name; c.petSpecies = pet.species; c.petId = pet.id;
+  c.vetName = c.partnerId || c.requestedPartnerId ? vet.name : 'Dokter hewan tersedia';
+  c.vetPhoto = vet.photo; c.petName = pet.name; c.petSpecies = pet.species; c.petId = pet.id;
+  c.requestedName = c.requestedPartnerId ? (dbFind('Partners', c.requestedPartnerId) || {}).name : '';
+  c.takenOver = !!(c.partnerId && c.requestedPartnerId && c.partnerId !== c.requestedPartnerId);
   c.ownerName = owner.name;
   c.durationMin = num(setting('consult_duration_minutes'));
+  c.dispatchSeconds = dispatchSeconds_();
+  c.offerSecondsLeft = c.status === 'waiting' && c.stage === 'offered' ? Math.max(0, Math.ceil(dispatchSeconds_() - secondsSince_(c.offeredAt))) : null;
   c.minutesLeft = c.status === 'active' && c.acceptedAt ? Math.max(0, Math.round(c.durationMin - minutesSince(c.acceptedAt))) : null;
-  c.canRefund = c.status === 'waiting' && minutesSince(paidAt_(c)) > num(setting('consult_accept_minutes'));
+  var startedAt = c.offeredAt || c.broadcastAt || paidAt_(c);
+  c.canRefund = c.status === 'waiting' && c.stage !== 'scheduled' && minutesSince(startedAt) > num(setting('consult_accept_minutes'));
   c.canFollowup = c.status === 'done' && c.followupUntil >= todayStr() && !dbFirst('Consultations', { parentId: c.id });
   c.reviewed = !!dbFirst('Reviews', { refType: 'consult', refId: c.id });
   return c;
@@ -1897,13 +2479,30 @@ function paidAt_(ref) {
   return p && p.paidAt ? p.paidAt : ref.createdAt;
 }
 
+/** Antrean dokter: tawaran untuk saya, tawaran terbuka, dan sesi saya. */
+function consult_queue(ctx) {
+  var me = myPartner_(ctx);
+  var waiting = dbAll('Consultations', function (c) { return c.status === 'waiting' && !c.partnerId; }).map(dispatchTick_);
+  var offers = [], open = [], scheduled = [];
+  waiting.forEach(function (c) {
+    if (c.status !== 'waiting' || c.partnerId) return;
+    var species = (dbFind('Pets', c.petId) || {}).species;
+    if (c.stage === 'scheduled' && c.requestedPartnerId === me.id) scheduled.push(consultView_(c));
+    else if (c.stage === 'offered' && c.requestedPartnerId === me.id) offers.push(consultView_(c));
+    else if (c.stage === 'broadcast' && eligibleVet_(me, c, species)) open.push(consultView_(c));
+  });
+  var mine = newest(dbAll('Consultations', function (c) { return c.partnerId === me.id && c.status === 'active'; })).map(consultView_);
+  return { online: bool(me.online), offers: offers, open: newest(open), scheduled: scheduled, active: mine, serverTime: nowIso() };
+}
+
 function consult_mine(ctx, d) {
   var rows;
   if (ctx.user.role === 'partner') {
     var p = myPartner_(ctx);
+    if (d.status === 'waiting') { var q = consult_queue(ctx); return q.offers.concat(q.open, q.scheduled); }
     rows = dbAll('Consultations', function (c) { return c.partnerId === p.id && c.status !== 'pending_payment' && (!d.status || c.status === d.status); });
   } else {
-    rows = dbAll('Consultations', function (c) { return c.ownerId === ctx.user.id; });
+    rows = dbAll('Consultations', function (c) { return c.ownerId === ctx.user.id; }).map(dispatchTick_);
   }
   return newest(rows).map(consultView_);
 }
@@ -1911,10 +2510,14 @@ function consult_mine(ctx, d) {
 function consult_get(ctx, d) {
   var c = consultView_(consultChecked_(ctx, d.id));
   if (ctx.user.role === 'partner') {
-    var full = pets_get(ctx, { id: c.petId }); // diteruskan ke kota asal bila hewan tamu
-    c.pet = full.pet;
-    c.history = full.records.slice(0, 5);
-    c.vaccines = full.vaccines.slice(0, 5);
+    if (c.partnerId && c.partnerId === myPartner_(ctx).id) {
+      var full = pets_get(ctx, { id: c.petId }); // diteruskan ke kota asal bila hewan tamu
+      c.pet = full.pet; c.history = full.records.slice(0, 5); c.vaccines = full.vaccines.slice(0, 5);
+    } else {
+      var p = dbFind('Pets', c.petId) || {};
+      c.pet = pick(p, ['name', 'species', 'breed', 'sex', 'birthDate', 'weightKg', 'allergies', 'chronic']);
+      c.history = []; c.vaccines = []; c.historyLocked = true;
+    }
   }
   return c;
 }
@@ -1924,7 +2527,8 @@ function consult_messages(ctx, d) {
   var since = str(d.since);
   var msgs = dbAll('Messages', function (m) { return m.consultationId === c.id && (!since || m.createdAt > since); })
     .sort(function (a, b) { return String(a.createdAt).localeCompare(String(b.createdAt)); });
-  return { status: c.status, minutesLeft: consultView_(c).minutesLeft, videoRoom: c.status === 'active' ? c.videoRoom : '', messages: msgs };
+  var v = consultView_(c);
+  return { status: c.status, stage: c.stage, offerSecondsLeft: v.offerSecondsLeft, vetName: v.vetName, takenOver: v.takenOver, minutesLeft: v.minutesLeft, videoRoom: c.status === 'active' ? c.videoRoom : '', messages: msgs };
 }
 
 /** Samarkan nomor telepon/rekening agar transaksi tidak pindah ke luar aplikasi. */
@@ -1939,21 +2543,44 @@ function consult_send(ctx, d) {
   req(d, ['id']);
   var c = consultChecked_(ctx, d.id);
   var isOwner = c.ownerId === ctx.user.id;
-  if (c.status === 'active') { /* ok */ }
+  if (c.status === 'active' && (isOwner || ctx.user.role === 'admin' || c.partnerId === myPartner_(ctx).id)) { /* ok */ }
   else if (c.status === 'waiting' && isOwner) { /* pemilik boleh menambah info sambil menunggu */ }
   else fail('Sesi konsultasi tidak aktif');
   if (!str(d.text) && !d.fileId) fail('Pesan kosong');
   return dbInsert('Messages', { consultationId: c.id, senderId: ctx.user.id, text: maskContacts_(str(d.text, 2000)), fileId: str(d.fileId) });
 }
 
+/** Ambil konsultasi. Dokter pilihan selama 30 detik pertama; setelah itu dokter tersedia mana pun. Pertama menang. */
 function consult_accept(ctx, d) {
   var c = consultChecked_(ctx, d.id);
-  if (c.status !== 'waiting') fail('Status konsultasi: ' + c.status);
+  var me = myPartner_(ctx);
+  if (c.partnerId && c.partnerId !== me.id) fail('Konsultasi sudah diambil dokter lain', 409);
+  if (c.status !== 'waiting') fail('Status konsultasi: ' + c.status, 409);
+  if (c.stage === 'scheduled') fail('Belum waktunya. Tawaran aktif pada ' + String(c.scheduledAt).slice(0, 16).replace('T', ' '));
+  if (c.stage === 'offered' && c.requestedPartnerId !== me.id) fail('Masih dalam waktu tunggu dokter pilihan pasien');
+  if (!bool(me.online) && c.requestedPartnerId !== me.id) fail('Aktifkan status Online untuk mengambil konsultasi');
+  var base = num(c.amount) + num(c.discount);
+  var commission = Math.round(base * commissionRate_(me, 'consult_chat'));
   var room = 'pawcare-' + c.id.toLowerCase() + '-' + shortCode(5).toLowerCase();
-  dbUpdate('Consultations', c.id, { status: 'active', acceptedAt: nowIso(), videoRoom: room });
-  dbInsert('Messages', { consultationId: c.id, senderId: 'system', text: 'Dokter telah bergabung. Sesi berlangsung ' + setting('consult_duration_minutes') + ' menit.' });
-  notify(c.ownerId, 'transaction', 'Dokter siap berkonsultasi', 'Buka chat sekarang', '#/consult/' + c.id);
+  dbUpdate('Consultations', c.id, { partnerId: me.id, stage: 'assigned', status: 'active', acceptedAt: nowIso(), videoRoom: room, commission: commission });
+  if (base > 0) ledgerHold_(me.id, 'consult', c.id, base, commission);
+  grantAccess_(dbFind('Pets', c.petId), me, 30, 'consult');
+  var takeover = c.requestedPartnerId && c.requestedPartnerId !== me.id;
+  dbInsert('Messages', { consultationId: c.id, senderId: 'system', text: (takeover ? me.name + ' mengambil alih konsultasi. ' : me.name + ' telah bergabung. ') + 'Sesi berlangsung ' + setting('consult_duration_minutes') + ' menit.' });
+  notify(c.ownerId, 'transaction', takeover ? me.name + ' mengambil alih konsultasimu' : 'Dokter siap berkonsultasi', 'Buka chat sekarang', '#/consult/' + c.id);
+  if (takeover) { var rq = dbFind('Partners', c.requestedPartnerId); if (rq) notify(rq.userId, 'info', 'Konsultasi diambil dokter lain', 'Pasien ' + (dbFind('Pets', c.petId) || {}).name + ' dilayani ' + me.name + '.', '#/p/consults'); }
   return consultView_(dbFind('Consultations', c.id));
+}
+
+/** Dokter pilihan menolak → langsung ditawarkan ke dokter lain. */
+function consult_decline(ctx, d) {
+  var c = consultChecked_(ctx, d.id);
+  var me = myPartner_(ctx);
+  if (c.status !== 'waiting' || c.partnerId) fail('Konsultasi tidak dalam tahap tawaran');
+  var list = (c.declinedBy || []).concat([me.id]);
+  dbUpdate('Consultations', c.id, { declinedBy: list });
+  if (c.requestedPartnerId === me.id && (c.stage === 'offered' || c.stage === 'scheduled')) broadcastConsult_(dbFind('Consultations', c.id));
+  return { declined: true };
 }
 
 /**
@@ -1963,8 +2590,8 @@ function consult_accept(ctx, d) {
 function consult_finish(ctx, d) {
   req(d, ['id', 'summary', 'outcome']);
   var c = consultChecked_(ctx, d.id);
-  if (c.status !== 'active' && c.status !== 'waiting') fail('Status konsultasi: ' + c.status);
   var p = myPartner_(ctx);
+  if (c.status !== 'active' || c.partnerId !== p.id) fail('Hanya dokter yang menangani sesi aktif yang dapat mengakhiri');
   var rec = records_save(ctx, {
     petId: c.petId, type: 'chat', subjective: c.complaint, assessment: str(d.summary, 2000),
     diagnosisCode: str(d.diagnosisCode), diagnosisName: str(d.diagnosisName), plan: str(d.plan, 1000) || str(d.summary, 300),
@@ -1989,12 +2616,12 @@ function consult_followup(ctx, d) {
   var v = consultView_(parent);
   if (!v.canFollowup) fail('Konsultasi lanjutan gratis tidak tersedia');
   var c = dbInsert('Consultations', {
-    ownerId: parent.ownerId, petId: parent.petId, partnerId: parent.partnerId, status: 'waiting', complaint: 'Lanjutan: ' + str(d.complaint, 1500),
-    category: parent.category, amount: 0, discount: 0, commission: 0, parentId: parent.id, consent: true
+    ownerId: parent.ownerId, petId: parent.petId, partnerId: '', requestedPartnerId: parent.partnerId, mode: 'direct', stage: 'pending',
+    status: 'waiting', complaint: 'Lanjutan: ' + str(d.complaint, 1500), category: parent.category, amount: 0, discount: 0, commission: 0,
+    parentId: parent.id, consent: true, declinedBy: []
   });
-  var vet = dbFind('Partners', parent.partnerId);
-  notify(vet.userId, 'transaction', 'Konsultasi lanjutan', 'Pasien kembali untuk konsultasi lanjutan gratis', '#/p/consults/' + c.id);
-  return consultView_(c);
+  startDispatch_(dbFind('Consultations', c.id));
+  return consultView_(dbFind('Consultations', c.id));
 }
 
 function consult_requestRefund(ctx, d) {
@@ -2063,8 +2690,10 @@ function products_mine(ctx) {
 function products_save(ctx, d) {
   req(d, ['name', 'category', 'price']);
   var p = myPartner_(ctx);
-  if (['shop', 'clinic', 'vet'].indexOf(p.type) < 0) fail('Jenis mitra ini tidak menjual produk', 403);
+  if (!hasAnyType_(p, ['shop', 'pharmacy', 'clinic', 'vet'])) fail('Jenis mitra ini tidak menjual produk', 403);
   if (PRODUCT_CATEGORIES.indexOf(d.category) < 0) fail('Kategori produk tidak valid');
+  // Permentan 18/2009: peredaran obat hewan hanya oleh pemegang izin usaha obat hewan / sarana medik veteriner
+  if (/^medicine_/.test(d.category) && !hasAnyType_(p, ['pharmacy', 'clinic', 'vet'])) fail('Menjual obat hewan memerlukan izin usaha obat hewan. Tambahkan jenis "Depo / toko obat hewan" di data mitra.', 403);
   var row = {
     name: str(d.name, 120), category: d.category, species: str(d.species, 60), price: Math.max(0, num(d.price)),
     stock: Math.max(0, Math.round(num(d.stock))), description: str(d.description, 1000), photo: str(d.photo),
@@ -2810,6 +3439,7 @@ function dailyJobs() {
       ledgerRelease_('consult', c.id);
     });
     orders_runRepeats_();
+    checkLicenseExpiry_();
     flushOutbox_();
   } finally { lock.releaseLock(); }
 }
@@ -2844,7 +3474,7 @@ function admin_dashboard(ctx, d) {
     guestOwners: users.filter(function (u) { return u.status === 'remote'; }).length,
     shard: SHARD() || '',
     partnersVerified: partners.filter(function (p) { return bool(p.verified); }).length,
-    partnersPending: partners.filter(function (p) { return !bool(p.verified); }).length,
+    partnersPending: partners.filter(function (p) { return !bool(p.verified) && p.onboardingStatus === 'submitted'; }).length,
     pets: pets.length, activePets: Object.keys(activePets).length,
     openDisputes: dbAll('Disputes', function (x) { return x.status === 'open'; }).length,
     payoutRequests: dbAll('Payouts', function (x) { return x.status === 'requested'; }).length,
@@ -2856,17 +3486,19 @@ function admin_partners(ctx, d) {
   var users = {};
   dbAll('Users').forEach(function (u) { users[u.id] = u; });
   return newest(dbAll('Partners', function (p) {
-    if (d.status === 'pending' && bool(p.verified)) return false;
+    if (d.status === 'pending' && (bool(p.verified) || p.onboardingStatus !== 'submitted')) return false;
+    if (d.status === 'draft' && (bool(p.verified) || p.onboardingStatus === 'submitted')) return false;
     if (d.status === 'verified' && !bool(p.verified)) return false;
-    if (d.type && p.type !== d.type) return false;
+    if (d.type && !hasType_(p, d.type)) return false;
     return true;
-  })).map(function (p) { var u = users[p.userId] || {}; p.email = u.email; p.ownerName = u.name; return p; });
+  })).map(function (p) { var u = users[p.userId] || {}; p.email = u.email; p.ownerName = u.name; p.legalData = pick(p.legalData || {}, ['sipNo', 'sipExpiry', 'nib']); delete p.verification; return p; });
 }
 
 function admin_verifyPartner(ctx, d) {
   req(d, ['id']);
   var p = dbGet('Partners', d.id, 'Mitra');
-  var patch = { verified: bool(d.verified) };
+  if (bool(d.verified) && !onboardingStatus_(p).complete) fail('Data & dokumen mitra belum lengkap. Tinjau lewat halaman detail mitra.');
+  var patch = { verified: bool(d.verified), onboardingStatus: bool(d.verified) ? 'verified' : 'revision' };
   if (d.commissionRate !== undefined) patch.commissionRate = d.commissionRate === '' ? '' : num(d.commissionRate);
   if (!patch.verified) patch.online = false;
   dbUpdate('Partners', p.id, patch);
@@ -3129,6 +3761,11 @@ function installTriggers() {
   ScriptApp.newTrigger('dailyJobs').timeBased().everyDays(1).atHour(6).create();
 }
 
+/** Data legal contoh (dummy) agar mitra demo lengkap. Jangan dipakai di produksi. */
+function demoLegal_(name, types) {
+  return { businessForm: 'perorangan', legalName: name, nik: '5171010101900001', ktpFile: 'DEMO', selfieFile: 'DEMO', nib: '9120001234567', kbli: types.indexOf('clinic') >= 0 || types.indexOf('lab') >= 0 ? '75002' : types.indexOf('shop') >= 0 ? '47751' : '96909', nibFile: 'DEMO', diplomaFile: 'DEMO', sipNo: 'SIP-DRH/DEMO/2026', sipExpiry: addDays(todayStr(), 900), sipFile: 'DEMO', vetInCharge: 'drh. Penanggung Jawab', techCertFile: 'DEMO', premisesFile: 'DEMO', drugPermitNo: 'IUOH/DEMO/2026', drugPermitFile: 'DEMO', pharmacistName: 'drh. Apoteker Demo', pharmacistFile: 'DEMO', placePhoto: 'DEMO', npwp: '5171010101900001', bankName: 'BCA', bankAccount: '1234567890', bankHolder: name, bankBookFile: 'DEMO', agreeTerms: true, agreePdp: true, agreeTruth: true, agreeRx: true };
+}
+
 /** Lokasi demo di Bali (mode satu server). */
 var BALI_DEMO = {
   'vet@demo.test': { city: 'Denpasar', address: 'Jl. Tukad Badung No. 21, Renon, Denpasar', lat: -8.6802, lng: 115.2390 },
@@ -3157,7 +3794,8 @@ function seedDemo() {
     var bali = !SHARD() && BALI_DEMO[email] ? BALI_DEMO[email] : {};
     var pcity = bali.city || CITY;
     var u = mkUser(email, name, 'partner', pcity, '0812' + Math.floor(10000000 + Math.random() * 8999999));
-    var p = { userId: u.id, type: type, name: name, city: pcity, address: bali.address || extra.address || ('Jl. Utama No. 1, ' + CITY), phone: u.phone, bio: extra.bio || '', licenseNo: extra.license || 'SIP/DRH/2026/001', rating: extra.rating || 4.8, ratingCount: extra.rc || 25, verified: true, online: !!extra.online, chatPrice: extra.chatPrice || '', commissionRate: '', open24h: !!extra.open24h, homeVisit: !!extra.homeVisit, species: ['kucing', 'anjing'], specialties: extra.specialties || [], bankName: 'BCA', bankAccount: '1234567890', bankHolder: name, lat: bali.lat || (-8.67 + Math.random() * 0.05), lng: bali.lng || (115.2 + Math.random() * 0.05), photo: '' };
+    var types = extra.types || [type];
+    var p = { userId: u.id, type: type, types: types, onboardingStatus: 'verified', verifiedAt: nowIso(), legalData: demoLegal_(name, types), verification: {}, name: name, city: pcity, address: bali.address || extra.address || ('Jl. Utama No. 1, ' + CITY), phone: u.phone, bio: extra.bio || '', licenseNo: extra.license || 'SIP/DRH/2026/001', rating: extra.rating || 4.8, ratingCount: extra.rc || 25, verified: true, online: !!extra.online, chatPrice: extra.chatPrice || '', commissionRate: '', open24h: !!extra.open24h, homeVisit: !!extra.homeVisit, species: ['kucing', 'anjing'], specialties: extra.specialties || [], bankName: 'BCA', bankAccount: '1234567890', bankHolder: name, lat: bali.lat || (-8.67 + Math.random() * 0.05), lng: bali.lng || (115.2 + Math.random() * 0.05), photo: '' };
     return dbInsert('Partners', p);
   }
   var owner = mkUser('owner@demo.test', 'Putu Pemilik', 'owner', CITY, '081234567890');
@@ -3166,7 +3804,7 @@ function seedDemo() {
   var clinic = mkPartner('clinic@demo.test', 'Klinik Hewan Sehat ' + CITY, 'clinic', { open24h: true, homeVisit: true, chatPrice: 45000, online: true, specialties: ['umum', 'bedah'], bio: 'Klinik 24 jam, rawat inap, rontgen, USG.' });
   var groom = mkPartner('groomer@demo.test', 'Paws & Bubbles Grooming', 'groomer', { homeVisit: true, bio: 'Salon & grooming panggilan.' });
   var hotel = mkPartner('hotel@demo.test', 'Ubud Pet Hotel', 'hotel', { bio: 'Penitipan ber-AC di Ubud, laporan foto harian. Cocok saat mudik & liburan.' });
-  var shop = mkPartner('shop@demo.test', 'Toko Anabul Sejahtera', 'shop', { bio: 'Pakan, vitamin, aksesori, apotek hewan.' });
+  var shop = mkPartner('shop@demo.test', 'Toko Anabul Sejahtera', 'shop', { bio: 'Pakan, vitamin, aksesori, apotek hewan.', types: ['shop', 'pharmacy'] });
   var lab = mkPartner('lab@demo.test', 'Lab Veteriner Dewata', 'lab', { bio: 'Hematologi, kimia darah, feses, urin.' });
 
   function svc(p, cat, name, price, dur, sizes) { return dbInsert('Services', { partnerId: p.id, category: cat, name: name, description: '', price: price, durationMin: dur, sizePricing: sizes || null, active: true }); }
@@ -3210,12 +3848,15 @@ function seedDemo() {
   dbInsert('Events', { partnerId: groom.id, title: 'Kelas perilaku anak anjing', description: 'Sosialisasi & dasar kepatuhan untuk anak anjing 3-6 bulan.', date: addDays(todayStr(), 14), time: '16:00', city: CITY, location: 'Paws & Bubbles', price: 75000, quota: 15, booked: 0, photo: '', active: true });
   dbInsert('Adoptions', { posterId: owner.id, name: 'Oyen', species: 'kucing', breed: 'Domestik', ageText: '6 bulan', city: CITY, description: 'Jantan, sudah vaksin 1x, jinak.', photo: '', status: 'open' });
 
-  var pet = dbInsert('Pets', { ownerId: owner.id, name: 'Mochi', species: 'kucing', breed: 'Persia', sex: 'betina', birthDate: addDays(todayStr(), -400), weightKg: 3.8, color: 'Putih', sterilized: true, shareCode: newShareCode_(), home: SHARD(), allergies: '', chronic: '', behaviorNotes: 'Takut suara keras' });
+  var petRow = { ownerId: owner.id, name: 'Mochi', species: 'kucing', breed: 'Persia', sex: 'betina', birthDate: addDays(todayStr(), -400), weightKg: 3.8, color: 'Putih', sterilized: true, home: SHARD(), allergies: '', chronic: '', behaviorNotes: 'Takut suara keras' };
+  petRow.shareCode = newPetNo_(petRow, CITY);
+  var pet = dbInsert('Pets', petRow);
   generateReminders_(pet);
   dbInsert('Weights', { petId: pet.id, date: addDays(todayStr(), -120), weightKg: 3.2 });
   dbInsert('Weights', { petId: pet.id, date: addDays(todayStr(), -60), weightKg: 3.5 });
   dbInsert('Weights', { petId: pet.id, date: todayStr(), weightKg: 3.8 });
   dbInsert('Vaccinations', { petId: pet.id, kind: 'vaccine', name: 'Vaksin F3', batch: 'B12345', date: addDays(todayStr(), -330), nextDue: addDays(todayStr(), 35), partnerId: clinic.id, notes: '' });
+  dbInsert('Vaccinations', { petId: pet.id, kind: 'vaccine', name: 'Rabies', batch: 'RB-2026-11', date: addDays(todayStr(), -120), nextDue: addDays(todayStr(), 245), partnerId: clinic.id, partnerName: clinic.name, notes: 'Program vaksinasi rabies Bali' });
   dbInsert('MedicalRecords', { petId: pet.id, partnerId: clinic.id, authorUserId: clinic.userId, visitDate: addDays(todayStr(), -60), type: 'visit', subjective: 'Gatal di telinga 1 minggu', objective: 'Serumen coklat, tungau (+)', temp: 38.6, weightKg: 3.5, bcs: 5, assessment: 'Otitis eksterna karena tungau telinga', diagnosisCode: 'OTODECTES', diagnosisName: 'Otodectes (tungau telinga)', plan: 'Tetes telinga 7 hari, kontrol 2 minggu', locked: true });
   Logger.log('Data demo dibuat. Login: owner@demo.test / vet@demo.test / clinic@demo.test / groomer@demo.test / shop@demo.test / lab@demo.test — password: ' + pass);
   return 'ok';

@@ -12,6 +12,9 @@ function routes_() {
   _ROUTES = {
   'public.home': { fn: public_home },
   'public.settings': { fn: public_settings },
+  'public.partnerRequirements': { fn: public_partnerRequirements },
+  'public.petCard': { fn: public_petCard },
+  'public.reportFound': { fn: public_reportFound, w: 1 },
   'auth.register': { fn: auth_register, w: 1 },
   'auth.login': { fn: auth_login, w: 1 },
   'auth.logout': { fn: auth_logout, a: 1, w: 1 },
@@ -26,7 +29,12 @@ function routes_() {
   'pets.list': { fn: pets_list, a: 1 },
   'pets.get': { fn: pets_get, a: 1 },
   'pets.save': { fn: pets_save, a: 1, w: 1, r: ['owner', 'admin'] },
-  'pets.byShareCode': { fn: pets_byShareCode, a: 1, r: ['partner'] },
+  'pets.byShareCode': { fn: pets_scan, a: 1, w: 1, r: ['partner'] },
+  'pets.scan': { fn: pets_scan, a: 1, w: 1, r: ['partner'] },
+  'pets.requestAccess': { fn: pets_requestAccess, a: 1, w: 1, r: ['partner'] },
+  'pets.respondAccess': { fn: pets_respondAccess, a: 1, w: 1, r: ['owner'] },
+  'pets.accessRequests': { fn: pets_accessRequests, a: 1, r: ['owner'] },
+  'pets.idCard': { fn: pets_idCard, a: 1, w: 1, r: ['owner'] },
   'pets.grantAccess': { fn: pets_grantAccess, a: 1, w: 1, r: ['owner'] },
   'pets.revokeAccess': { fn: pets_revokeAccess, a: 1, w: 1, r: ['owner'] },
   'pets.addWeight': { fn: pets_addWeight, a: 1, w: 1 },
@@ -47,6 +55,9 @@ function routes_() {
   'partners.me': { fn: partners_me, a: 1, r: ['partner'] },
   'partners.update': { fn: partners_update, a: 1, w: 1, r: ['partner'] },
   'partners.setOnline': { fn: partners_setOnline, a: 1, w: 1, r: ['partner'] },
+  'partners.onboarding': { fn: partners_onboarding, a: 1, r: ['partner'] },
+  'partners.saveOnboarding': { fn: partners_saveOnboarding, a: 1, w: 1, r: ['partner'] },
+  'partners.submitOnboarding': { fn: partners_submitOnboarding, a: 1, w: 1, r: ['partner'] },
   'services.save': { fn: services_save, a: 1, w: 1, r: ['partner'] },
   'services.delete': { fn: services_delete, a: 1, w: 1, r: ['partner'] },
   'services.mine': { fn: services_mine, a: 1, r: ['partner'] },
@@ -69,6 +80,9 @@ function routes_() {
 
   // Konsultasi chat/video
   'consult.vets': { fn: consult_vets },
+  'consult.options': { fn: consult_options },
+  'consult.queue': { fn: consult_queue, a: 1, r: ['partner'] },
+  'consult.decline': { fn: consult_decline, a: 1, w: 1, r: ['partner'] },
   'consult.create': { fn: consult_create, a: 1, w: 1, r: ['owner'] },
   'consult.mine': { fn: consult_mine, a: 1 },
   'consult.get': { fn: consult_get, a: 1 },
@@ -129,6 +143,8 @@ function routes_() {
   'admin.dashboard': { fn: admin_dashboard, a: 1, r: ['admin'] },
   'admin.partners': { fn: admin_partners, a: 1, r: ['admin'] },
   'admin.verifyPartner': { fn: admin_verifyPartner, a: 1, w: 1, r: ['admin'] },
+  'admin.partnerDetail': { fn: admin_partnerDetail, a: 1, r: ['admin'] },
+  'admin.reviewPartner': { fn: admin_reviewPartner, a: 1, w: 1, r: ['admin'] },
   'admin.users': { fn: admin_users, a: 1, r: ['admin'] },
   'admin.setUserStatus': { fn: admin_setUserStatus, a: 1, w: 1, r: ['admin'] },
   'admin.payments': { fn: admin_payments, a: 1, r: ['admin'] },
@@ -179,6 +195,7 @@ function handle_(body) {
     if (route.w) {
       lock = LockService.getScriptLock();
       lock.waitLock(25000);
+      _HAS_LOCK = true;
       _DB = {}; _SETTINGS = null; // baca ulang data terbaru setelah dapat lock
       if (user && user.remote) { var tk = user._tok; user = ensureShadowUser_(tk); user.remote = true; user.home = tk.h; user._tok = tk; }
       else if (user) user = dbFind('Users', user.id);
@@ -192,6 +209,7 @@ function handle_(body) {
     console.error(err && err.stack || err);
     return { ok: false, error: 'Terjadi kesalahan server: ' + (err && err.message || err), code: 500 };
   } finally {
+    _HAS_LOCK = false;
     if (lock) try { lock.releaseLock(); } catch (e) { }
   }
 }
@@ -204,10 +222,10 @@ function json_(obj) {
 function public_home(ctx, d) {
   var city = str(d.city);
   var partners = dbAll('Partners', function (p) { return bool(p.verified); });
-  var online = partners.filter(function (p) { return p.type === 'vet' && bool(p.online); }).slice(0, 10);
+  var online = partners.filter(function (p) { return isMedic_(p) && num(p.chatPrice) > 0 && bool(p.online); }).slice(0, 10);
   // mitra di kota pengguna tampil lebih dulu, lalu wilayah lain
   var same = function (p) { return city && String(p.city).toLowerCase() === city.toLowerCase() ? 1 : 0; };
-  var nearby = partners.filter(function (p) { return p.type !== 'vet'; });
+  var nearby = partners.filter(function (p) { return hasAnyType_(p, ['clinic', 'groomer', 'hotel', 'shop', 'pharmacy', 'lab']); });
   nearby.sort(function (a, b) { return (same(b) - same(a)) || (num(b.rating) - num(a.rating)); });
   return {
     banners: dbAll('Banners', function (b) { return bool(b.active); }),
@@ -222,6 +240,7 @@ function public_settings() {
   return {
     appName: setting('appName'), bookingFee: num(setting('booking_fee')), shippingFlat: num(setting('shipping_flat')),
     supportWhatsapp: setting('support_whatsapp'), emergencyTips: setting('emergency_tips'),
-    paymentMode: prop('MAYAR_MODE') || 'live', followupDays: num(setting('followup_days'))
+    paymentMode: prop('MAYAR_MODE') || 'live', followupDays: num(setting('followup_days')),
+    dispatchSeconds: num(setting('dispatch_seconds'), 30), consultAnyPrice: num(setting('consult_any_price')), idQrMinutes: num(setting('id_qr_minutes'), 10)
   };
 }

@@ -1,7 +1,7 @@
 /* Service worker: cache aset statis agar aplikasi cepat & bisa dibuka saat sinyal lemah.
  * Permintaan API (Apps Script) tidak pernah di-cache. Naikkan VERSION setiap rilis. */
-const VERSION = 'pawcare-v1.3.2';
-const ASSETS = ['./', 'index.html', 'css/app.css', 'js/config.js', 'js/core.js', 'js/app.js', 'js/pages/owner.js', 'js/pages/partner.js', 'js/pages/admin.js', 'js/pages/master.js', 'js/vendor/qrcode.js', 'js/demo/gas-browser.js', 'js/demo/backend.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
+const VERSION = 'pawcare-v1.4.0';
+const ASSETS = ['./', 'index.html', 'css/app.css', 'js/config.js', 'js/core.js', 'js/app.js', 'js/pages/owner.js', 'js/pages/partner.js', 'js/pages/admin.js', 'js/pages/master.js', 'js/pages/legal.js', 'js/pages/petid.js', 'js/vendor/qrcode.js', 'js/vendor/jsqr.js', 'js/demo/gas-browser.js', 'js/demo/backend.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));

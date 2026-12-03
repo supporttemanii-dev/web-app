@@ -83,6 +83,11 @@ function installTriggers() {
   ScriptApp.newTrigger('dailyJobs').timeBased().everyDays(1).atHour(6).create();
 }
 
+/** Data legal contoh (dummy) agar mitra demo lengkap. Jangan dipakai di produksi. */
+function demoLegal_(name, types) {
+  return { businessForm: 'perorangan', legalName: name, nik: '5171010101900001', ktpFile: 'DEMO', selfieFile: 'DEMO', nib: '9120001234567', kbli: types.indexOf('clinic') >= 0 || types.indexOf('lab') >= 0 ? '75002' : types.indexOf('shop') >= 0 ? '47751' : '96909', nibFile: 'DEMO', diplomaFile: 'DEMO', sipNo: 'SIP-DRH/DEMO/2026', sipExpiry: addDays(todayStr(), 900), sipFile: 'DEMO', vetInCharge: 'drh. Penanggung Jawab', techCertFile: 'DEMO', premisesFile: 'DEMO', drugPermitNo: 'IUOH/DEMO/2026', drugPermitFile: 'DEMO', pharmacistName: 'drh. Apoteker Demo', pharmacistFile: 'DEMO', placePhoto: 'DEMO', npwp: '5171010101900001', bankName: 'BCA', bankAccount: '1234567890', bankHolder: name, bankBookFile: 'DEMO', agreeTerms: true, agreePdp: true, agreeTruth: true, agreeRx: true };
+}
+
 /** Lokasi demo di Bali (mode satu server). */
 var BALI_DEMO = {
   'vet@demo.test': { city: 'Denpasar', address: 'Jl. Tukad Badung No. 21, Renon, Denpasar', lat: -8.6802, lng: 115.2390 },
@@ -111,7 +116,8 @@ function seedDemo() {
     var bali = !SHARD() && BALI_DEMO[email] ? BALI_DEMO[email] : {};
     var pcity = bali.city || CITY;
     var u = mkUser(email, name, 'partner', pcity, '0812' + Math.floor(10000000 + Math.random() * 8999999));
-    var p = { userId: u.id, type: type, name: name, city: pcity, address: bali.address || extra.address || ('Jl. Utama No. 1, ' + CITY), phone: u.phone, bio: extra.bio || '', licenseNo: extra.license || 'SIP/DRH/2026/001', rating: extra.rating || 4.8, ratingCount: extra.rc || 25, verified: true, online: !!extra.online, chatPrice: extra.chatPrice || '', commissionRate: '', open24h: !!extra.open24h, homeVisit: !!extra.homeVisit, species: ['kucing', 'anjing'], specialties: extra.specialties || [], bankName: 'BCA', bankAccount: '1234567890', bankHolder: name, lat: bali.lat || (-8.67 + Math.random() * 0.05), lng: bali.lng || (115.2 + Math.random() * 0.05), photo: '' };
+    var types = extra.types || [type];
+    var p = { userId: u.id, type: type, types: types, onboardingStatus: 'verified', verifiedAt: nowIso(), legalData: demoLegal_(name, types), verification: {}, name: name, city: pcity, address: bali.address || extra.address || ('Jl. Utama No. 1, ' + CITY), phone: u.phone, bio: extra.bio || '', licenseNo: extra.license || 'SIP/DRH/2026/001', rating: extra.rating || 4.8, ratingCount: extra.rc || 25, verified: true, online: !!extra.online, chatPrice: extra.chatPrice || '', commissionRate: '', open24h: !!extra.open24h, homeVisit: !!extra.homeVisit, species: ['kucing', 'anjing'], specialties: extra.specialties || [], bankName: 'BCA', bankAccount: '1234567890', bankHolder: name, lat: bali.lat || (-8.67 + Math.random() * 0.05), lng: bali.lng || (115.2 + Math.random() * 0.05), photo: '' };
     return dbInsert('Partners', p);
   }
   var owner = mkUser('owner@demo.test', 'Putu Pemilik', 'owner', CITY, '081234567890');
@@ -120,7 +126,7 @@ function seedDemo() {
   var clinic = mkPartner('clinic@demo.test', 'Klinik Hewan Sehat ' + CITY, 'clinic', { open24h: true, homeVisit: true, chatPrice: 45000, online: true, specialties: ['umum', 'bedah'], bio: 'Klinik 24 jam, rawat inap, rontgen, USG.' });
   var groom = mkPartner('groomer@demo.test', 'Paws & Bubbles Grooming', 'groomer', { homeVisit: true, bio: 'Salon & grooming panggilan.' });
   var hotel = mkPartner('hotel@demo.test', 'Ubud Pet Hotel', 'hotel', { bio: 'Penitipan ber-AC di Ubud, laporan foto harian. Cocok saat mudik & liburan.' });
-  var shop = mkPartner('shop@demo.test', 'Toko Anabul Sejahtera', 'shop', { bio: 'Pakan, vitamin, aksesori, apotek hewan.' });
+  var shop = mkPartner('shop@demo.test', 'Toko Anabul Sejahtera', 'shop', { bio: 'Pakan, vitamin, aksesori, apotek hewan.', types: ['shop', 'pharmacy'] });
   var lab = mkPartner('lab@demo.test', 'Lab Veteriner Dewata', 'lab', { bio: 'Hematologi, kimia darah, feses, urin.' });
 
   function svc(p, cat, name, price, dur, sizes) { return dbInsert('Services', { partnerId: p.id, category: cat, name: name, description: '', price: price, durationMin: dur, sizePricing: sizes || null, active: true }); }
@@ -164,12 +170,15 @@ function seedDemo() {
   dbInsert('Events', { partnerId: groom.id, title: 'Kelas perilaku anak anjing', description: 'Sosialisasi & dasar kepatuhan untuk anak anjing 3-6 bulan.', date: addDays(todayStr(), 14), time: '16:00', city: CITY, location: 'Paws & Bubbles', price: 75000, quota: 15, booked: 0, photo: '', active: true });
   dbInsert('Adoptions', { posterId: owner.id, name: 'Oyen', species: 'kucing', breed: 'Domestik', ageText: '6 bulan', city: CITY, description: 'Jantan, sudah vaksin 1x, jinak.', photo: '', status: 'open' });
 
-  var pet = dbInsert('Pets', { ownerId: owner.id, name: 'Mochi', species: 'kucing', breed: 'Persia', sex: 'betina', birthDate: addDays(todayStr(), -400), weightKg: 3.8, color: 'Putih', sterilized: true, shareCode: newShareCode_(), home: SHARD(), allergies: '', chronic: '', behaviorNotes: 'Takut suara keras' });
+  var petRow = { ownerId: owner.id, name: 'Mochi', species: 'kucing', breed: 'Persia', sex: 'betina', birthDate: addDays(todayStr(), -400), weightKg: 3.8, color: 'Putih', sterilized: true, home: SHARD(), allergies: '', chronic: '', behaviorNotes: 'Takut suara keras' };
+  petRow.shareCode = newPetNo_(petRow, CITY);
+  var pet = dbInsert('Pets', petRow);
   generateReminders_(pet);
   dbInsert('Weights', { petId: pet.id, date: addDays(todayStr(), -120), weightKg: 3.2 });
   dbInsert('Weights', { petId: pet.id, date: addDays(todayStr(), -60), weightKg: 3.5 });
   dbInsert('Weights', { petId: pet.id, date: todayStr(), weightKg: 3.8 });
   dbInsert('Vaccinations', { petId: pet.id, kind: 'vaccine', name: 'Vaksin F3', batch: 'B12345', date: addDays(todayStr(), -330), nextDue: addDays(todayStr(), 35), partnerId: clinic.id, notes: '' });
+  dbInsert('Vaccinations', { petId: pet.id, kind: 'vaccine', name: 'Rabies', batch: 'RB-2026-11', date: addDays(todayStr(), -120), nextDue: addDays(todayStr(), 245), partnerId: clinic.id, partnerName: clinic.name, notes: 'Program vaksinasi rabies Bali' });
   dbInsert('MedicalRecords', { petId: pet.id, partnerId: clinic.id, authorUserId: clinic.userId, visitDate: addDays(todayStr(), -60), type: 'visit', subjective: 'Gatal di telinga 1 minggu', objective: 'Serumen coklat, tungau (+)', temp: 38.6, weightKg: 3.5, bcs: 5, assessment: 'Otitis eksterna karena tungau telinga', diagnosisCode: 'OTODECTES', diagnosisName: 'Otodectes (tungau telinga)', plan: 'Tetes telinga 7 hari, kontrol 2 minggu', locked: true });
   Logger.log('Data demo dibuat. Login: owner@demo.test / vet@demo.test / clinic@demo.test / groomer@demo.test / shop@demo.test / lab@demo.test — password: ' + pass);
   return 'ok';

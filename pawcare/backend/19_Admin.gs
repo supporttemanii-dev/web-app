@@ -27,7 +27,7 @@ function admin_dashboard(ctx, d) {
     guestOwners: users.filter(function (u) { return u.status === 'remote'; }).length,
     shard: SHARD() || '',
     partnersVerified: partners.filter(function (p) { return bool(p.verified); }).length,
-    partnersPending: partners.filter(function (p) { return !bool(p.verified); }).length,
+    partnersPending: partners.filter(function (p) { return !bool(p.verified) && p.onboardingStatus === 'submitted'; }).length,
     pets: pets.length, activePets: Object.keys(activePets).length,
     openDisputes: dbAll('Disputes', function (x) { return x.status === 'open'; }).length,
     payoutRequests: dbAll('Payouts', function (x) { return x.status === 'requested'; }).length,
@@ -39,17 +39,19 @@ function admin_partners(ctx, d) {
   var users = {};
   dbAll('Users').forEach(function (u) { users[u.id] = u; });
   return newest(dbAll('Partners', function (p) {
-    if (d.status === 'pending' && bool(p.verified)) return false;
+    if (d.status === 'pending' && (bool(p.verified) || p.onboardingStatus !== 'submitted')) return false;
+    if (d.status === 'draft' && (bool(p.verified) || p.onboardingStatus === 'submitted')) return false;
     if (d.status === 'verified' && !bool(p.verified)) return false;
-    if (d.type && p.type !== d.type) return false;
+    if (d.type && !hasType_(p, d.type)) return false;
     return true;
-  })).map(function (p) { var u = users[p.userId] || {}; p.email = u.email; p.ownerName = u.name; return p; });
+  })).map(function (p) { var u = users[p.userId] || {}; p.email = u.email; p.ownerName = u.name; p.legalData = pick(p.legalData || {}, ['sipNo', 'sipExpiry', 'nib']); delete p.verification; return p; });
 }
 
 function admin_verifyPartner(ctx, d) {
   req(d, ['id']);
   var p = dbGet('Partners', d.id, 'Mitra');
-  var patch = { verified: bool(d.verified) };
+  if (bool(d.verified) && !onboardingStatus_(p).complete) fail('Data & dokumen mitra belum lengkap. Tinjau lewat halaman detail mitra.');
+  var patch = { verified: bool(d.verified), onboardingStatus: bool(d.verified) ? 'verified' : 'revision' };
   if (d.commissionRate !== undefined) patch.commissionRate = d.commissionRate === '' ? '' : num(d.commissionRate);
   if (!patch.verified) patch.online = false;
   dbUpdate('Partners', p.id, patch);

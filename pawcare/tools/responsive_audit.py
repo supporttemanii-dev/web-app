@@ -9,10 +9,10 @@ OUT = os.environ.get('SHOTS', '/tmp/resp'); os.makedirs(OUT, exist_ok=True)
 VIEWPORTS = [(320, 568, 'iPhone SE 1'), (360, 740, 'Android kecil'), (375, 667, 'iPhone SE'), (390, 844, 'iPhone 14'),
              (412, 915, 'Android besar'), (430, 932, 'iPhone Pro Max'), (768, 1024, 'iPad'), (1024, 768, 'iPad landscape'), (1440, 900, 'Desktop')]
 PAGES = {
-  'owner@demo.test': ['#/pets/new', '#/account/profile', '#/account/pin', 'CHAT', 'PET?t=vaksin!#addvax', '#/home', '#/pets', 'PET', 'PET?t=vaksin', 'PET?t=akses', '#/consult/new', '#/booking?category=grooming', 'PARTNER', 'BOOK', '#/shop', '#/cart', '#/activity', '#/notifications', '#/account', '#/emergency', '#/triage', '#/events', '#/membership', '#/lostfound', '#/adoption', '#/help'],
-  'clinic@demo.test': ['#/p/bookings?t=all![data-done]', '#/p/services!#new', '#/p/services!#gen', 'PATIENT!#addrec', 'PATIENT!#addrx', '#/p/home', '#/p/bookings?t=all', '#/p/services', '#/p/products', '#/p/wallet', '#/p/report', '#/p/profile', '#/p/menu', '#/p/walkin'],
+  'owner@demo.test': ['#/pets/new', '#/account/profile', '#/account/pin', 'CHAT', 'PET?t=vaksin!#addvax', '#/home', '#/pets', 'PET', 'PET?t=vaksin', 'PET?t=akses', 'PET/card', 'PUBLIC', '#/consult/new', '#/booking?category=grooming', 'PARTNER', 'BOOK', '#/shop', '#/cart', '#/activity', '#/notifications', '#/account', '#/emergency', '#/triage', '#/events', '#/membership', '#/lostfound', '#/adoption', '#/help'],
+  'clinic@demo.test': ['#/p/bookings?t=all![data-done]', '#/p/services!#new', '#/p/services!#gen', 'PATIENT!#addrec', 'PATIENT!#addrx', '#/p/home', '#/p/bookings?t=all', '#/p/services', '#/p/products', '#/p/wallet', '#/p/report', '#/p/profile', '#/p/menu', '#/p/walkin', '#/p/scan', '#/p/onboarding?s=profil', '#/p/onboarding?s=legal', '#/p/onboarding?s=keuangan', '#/p/onboarding?s=kirim'],
   'vet@demo.test': ['VCHAT', 'VCHAT!#fin', '#/p/consults'],
-  'admin@pawcare.test': ['#/admin', '#/admin/content!#new', '#/admin/partners?s=verified', '#/admin/finance', '#/admin/content', '#/admin/settings', '#/admin/dinas', '#/admin/users'],
+  'admin@pawcare.test': ['#/admin', '#/admin/content!#new', '#/admin/partners?s=verified', 'APARTNER', '#/admin/finance', '#/admin/content', '#/admin/settings', '#/admin/dinas', '#/admin/users'],
 }
 CHECK_JS = r"""
 () => {
@@ -73,6 +73,7 @@ with sync_playwright() as p:
         ids = {}
         if email.startswith('owner'):
             page.goto(BASE + '#/pets'); page.wait_for_selector('#list .card'); ids['PET'] = page.eval_on_selector('#list a.card', 'a => a.getAttribute("href")')
+            page.goto(BASE + ids['PET'] + '/card'); page.wait_for_selector('.idc-no'); ids['PUBLIC'] = '#/id/' + page.eval_on_selector('.idc-front .idc-no', 'e => e.textContent.replace(/\\s/g, "")')
             page.goto(BASE + '#/booking?category=clinic'); page.wait_for_selector('#res a.card'); ids['PARTNER'] = page.eval_on_selector('#res a.card', 'a => a.getAttribute("href").split("?")[0]')
             page.goto(BASE + ids['PARTNER']); page.wait_for_selector('a[href*="#/book/"]'); ids['BOOK'] = page.eval_on_selector('a[href*="#/book/"]', 'a => a.getAttribute("href")')
             page.goto(BASE + '#/consult/new'); page.wait_for_selector('input[name=vet]'); page.fill('#complaint', 'Muntah sejak pagi dan lemas sekali'); page.check('input[name=vet] >> nth=0'); page.click('#go'); page.wait_for_selector('#ok:not([disabled])'); page.click('#ok'); page.wait_for_selector('text=Pembayaran berhasil'); page.click('text=Lanjutkan'); page.wait_for_timeout(800); ids['CHAT'] = '#/' + page.url.split('#/')[1]
@@ -82,9 +83,11 @@ with sync_playwright() as p:
             page.fill('[name=ownerName]', 'Komang Wirawan Putra Kusuma Jaya'); page.fill('[name=ownerPhone]', '081299990000'); page.fill('[name=petName]', 'Bruno'); page.select_option('[name=species]', 'anjing'); page.fill('[name=amount]', '150000')
             page.click('#f .btn'); page.wait_for_url('**/#/p/patients/**'); ids['PATIENT'] = '#/' + page.url.split('#/')[1]
             page.goto(BASE + '#/p/bookings?t=all'); page.wait_for_timeout(500)
+        if email.startswith('admin'):
+            page.goto(BASE + '#/admin/partners?s=verified'); page.wait_for_selector('a:has-text("Tinjau")'); ids['APARTNER'] = page.eval_on_selector('a:has-text("Tinjau")', 'a => a.getAttribute("href")')
         if email.startswith('vet'):
-            page.goto(BASE + '#/p/consults'); page.wait_for_selector('#cl a.card'); ids['VCHAT'] = page.eval_on_selector('#cl a.card', 'a => a.getAttribute("href")')
-            page.goto(BASE + ids['VCHAT']); page.wait_for_selector('#acc'); page.click('#acc'); page.wait_for_timeout(600)
+            page.goto(BASE + '#/p/consults'); page.wait_for_selector('[data-acc]'); ids['VCHAT'] = '#/p/consults/' + page.eval_on_selector('[data-acc]', 'b => b.dataset.acc')
+            page.click('[data-acc] >> nth=0'); page.wait_for_selector('#txt'); page.wait_for_timeout(600)
         for path in pages:
             action = None
             if '!' in path: path, action = path.split('!', 1)

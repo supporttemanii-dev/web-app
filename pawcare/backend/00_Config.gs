@@ -5,7 +5,7 @@
 var SCHEMA = {
   Users: ['id', 'email', 'phone', 'name', 'role', 'passHash', 'salt', 'pinHash', 'status', 'city', 'address', 'referralCode', 'referredBy', 'membershipUntil', 'points', 'resetCode', 'resetExpires', 'home', 'shards', 'createdAt'],
   Sessions: ['token', 'userId', 'createdAt', 'expiresAt'],
-  Partners: ['id', 'userId', 'type', 'name', 'city', 'address', 'lat', 'lng', 'phone', 'bio', 'licenseNo', 'licenseFileId', 'specialties', 'species', 'open24h', 'homeVisit', 'rating', 'ratingCount', 'verified', 'online', 'chatPrice', 'commissionRate', 'bankName', 'bankAccount', 'bankHolder', 'photo', 'createdAt'],
+  Partners: ['id', 'userId', 'type', 'types', 'onboardingStatus', 'legalData', 'verification', 'submittedAt', 'verifiedAt', 'name', 'city', 'address', 'lat', 'lng', 'phone', 'bio', 'licenseNo', 'licenseFileId', 'specialties', 'species', 'open24h', 'homeVisit', 'rating', 'ratingCount', 'verified', 'online', 'chatPrice', 'commissionRate', 'bankName', 'bankAccount', 'bankHolder', 'photo', 'createdAt'],
   Services: ['id', 'partnerId', 'category', 'name', 'description', 'price', 'durationMin', 'sizePricing', 'active', 'createdAt'],
   Schedules: ['id', 'partnerId', 'serviceId', 'date', 'start', 'end', 'quota', 'booked', 'location', 'createdAt'],
   Pets: ['id', 'ownerId', 'name', 'species', 'breed', 'sex', 'birthDate', 'weightKg', 'color', 'sterilized', 'microchip', 'allergies', 'chronic', 'bloodType', 'behaviorNotes', 'photo', 'shareCode', 'deceased', 'home', 'createdAt'],
@@ -15,7 +15,7 @@ var SCHEMA = {
   Weights: ['id', 'petId', 'date', 'weightKg', 'createdAt'],
   Prescriptions: ['id', 'petId', 'recordId', 'partnerId', 'partnerName', 'items', 'notes', 'validUntil', 'status', 'createdAt'],
   Bookings: ['id', 'code', 'ownerId', 'petId', 'partnerId', 'serviceId', 'scheduleId', 'category', 'date', 'start', 'address', 'notes', 'status', 'amount', 'discount', 'commission', 'paymentId', 'payMethod', 'walkIn', 'partnerNotes', 'beforePhoto', 'afterPhoto', 'consent', 'createdAt'],
-  Consultations: ['id', 'ownerId', 'petId', 'partnerId', 'status', 'complaint', 'category', 'amount', 'discount', 'commission', 'paymentId', 'acceptedAt', 'endedAt', 'summary', 'outcome', 'referralPartnerId', 'videoRoom', 'followupUntil', 'parentId', 'consent', 'createdAt'],
+  Consultations: ['id', 'ownerId', 'petId', 'partnerId', 'requestedPartnerId', 'mode', 'scheduledAt', 'stage', 'offeredAt', 'broadcastAt', 'declinedBy', 'status', 'complaint', 'category', 'amount', 'discount', 'commission', 'paymentId', 'acceptedAt', 'endedAt', 'summary', 'outcome', 'referralPartnerId', 'videoRoom', 'followupUntil', 'parentId', 'consent', 'createdAt'],
   Messages: ['id', 'consultationId', 'senderId', 'text', 'fileId', 'createdAt'],
   Products: ['id', 'partnerId', 'name', 'category', 'species', 'price', 'stock', 'description', 'photo', 'requiresRx', 'listed', 'active', 'createdAt'],
   Orders: ['id', 'ownerId', 'partnerId', 'items', 'subtotal', 'shipping', 'discount', 'total', 'commission', 'address', 'courier', 'trackingNo', 'status', 'prescriptionId', 'paymentId', 'repeatWeeks', 'nextRepeat', 'createdAt'],
@@ -38,11 +38,12 @@ var SCHEMA = {
   Disputes: ['id', 'userId', 'refType', 'refId', 'reason', 'status', 'resolution', 'createdAt'],
   Files: ['id', 'ownerId', 'driveId', 'name', 'mime', 'refType', 'refId', 'private', 'createdAt'],
   Settings: ['key', 'value', 'description'],
+  AccessRequests: ['id', 'petId', 'partnerId', 'partnerName', 'reason', 'status', 'createdAt'],
   AuditLog: ['id', 'userId', 'action', 'entity', 'entityId', 'detail', 'createdAt']
 };
 
 var JSON_COLS = {
-  Users: ['shards'], Partners: ['specialties', 'species'], Services: ['sizePricing'],
+  Users: ['shards'], Partners: ['specialties', 'species', 'types', 'legalData', 'verification'], Consultations: ['declinedBy'], Services: ['sizePricing'],
   Prescriptions: ['items'], Orders: ['items'], LabOrders: ['tests', 'results'],
   MembershipPlans: ['benefits'], Payments: ['raw'], Vouchers: ['appliesTo']
 };
@@ -75,6 +76,9 @@ var DEFAULT_SETTINGS = {
   support_whatsapp: ['6281234567890', 'Nomor WhatsApp CS'],
   emergency_tips: ['Tetap tenang. Jauhkan hewan dari sumber bahaya. Jangan beri obat manusia. Bawa ke klinik 24 jam terdekat dan hubungi klinik saat di perjalanan. Gigitan hewan pada manusia: cuci luka dengan sabun di air mengalir 15 menit, lalu segera ke Puskesmas/Rabies Center.', 'Panduan darurat'],
   region_name: ['Bali', 'Nama wilayah layanan'],
+  dispatch_seconds: ['30', 'Detik menunggu dokter pilihan sebelum konsultasi ditawarkan ke semua dokter tersedia'],
+  consult_any_price: ['50000', 'Tarif konsultasi "dokter mana saja yang tersedia" (Rp)'],
+  id_qr_minutes: ['10', 'Masa berlaku QR layanan kartu ID hewan (menit)'],
   rabies_endemic: ['true', 'Wilayah endemis rabies: pengingat rabies tahunan diutamakan']
 };
 
@@ -85,5 +89,5 @@ var CATEGORY_COMMISSION = {
   vaccine: 'commission_vaccine', lab: 'commission_lab', shop: 'commission_shop', event: 'commission_event'
 };
 
-var PARTNER_TYPES = ['vet', 'clinic', 'groomer', 'hotel', 'shop', 'lab'];
+var PARTNER_TYPES = ['vet', 'clinic', 'groomer', 'hotel', 'shop', 'pharmacy', 'lab'];
 var ROLES = ['owner', 'partner', 'admin'];

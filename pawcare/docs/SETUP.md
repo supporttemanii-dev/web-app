@@ -144,6 +144,13 @@ Konsekuensi praktis:
 - [ ] Tinjau jadwal vaksin/obat parasit bawaan (`generateReminders_` di `10_Pets.gs`) bersama dokter hewan penasihat.
 - [ ] Tinjau daftar obat berbahaya per spesies (`drugWarnings_`) dan kata kunci triase (`TRIAGE_RULES`).
 - [ ] Konsultasikan dengan konsultan hukum: SOP telekonsultasi dokter hewan, penjualan obat keras hewan, Kebijakan Privasi & S&K (templat di `#/privacy`), pendaftaran PSE.
+- [ ] Cocokkan syarat registrasi mitra (`PARTNER_REQS` di `06_Legal.gs`) dengan DPMPTSP & Dinas Peternakan dan Kesehatan Hewan tiap kabupaten/kota di Bali; tambahkan syarat daerah bila ada.
+- [ ] Tetapkan petugas verifikasi mitra: cek SIP DRH ke penerbit, NIB di oss.go.id, nama rekening = nama legal. Dokumen tersimpan privat di Drive dan hanya terbuka untuk admin.
+- [ ] Atur di sheet **Settings**: `dispatch_seconds` (bawaan 30 detik), `consult_any_price` (tarif “dokter mana saja”), `id_qr_minutes` (masa berlaku QR layanan kartu ID, bawaan 10 menit).
 - [ ] Gunakan akun Google Workspace & aktifkan 2FA pada akun Google dan Mayar.
 - [ ] Ganti password admin setelah setup; simpan spreadsheet hanya di akun bisnis.
 - [ ] Backup: **File → Make a copy** spreadsheet mingguan, atau jadwalkan ekspor.
+
+## G. Memperbarui versi
+
+Setelah menyalin file `backend/*.gs` versi baru ke proyek Apps Script, jalankan **`setup`** sekali lagi: kolom & sheet baru (mis. `AccessRequests`, kolom data legal mitra, kolom dispatch konsultasi) ditambahkan tanpa menghapus data. Lalu **Deploy → Manage deployments → Edit → Version: New version** (jangan "New deployment", agar URL tetap sama). Nomor ID hewan lama (8 karakter) tetap bisa dicari; nomor 14 digit dibuat otomatis saat pemilik membuka kartu ID. Mitra lama berstatus terverifikasi tetap aktif, tetapi dianjurkan melengkapi data legal lewat menu **Data legal & verifikasi**.

@@ -131,7 +131,7 @@ function actorOf_(ctx) {
   var a = { userId: ctx.user.id, userName: ctx.user.name, role: ctx.user.role, shard: SHARD() };
   if (ctx.user.role === 'partner') {
     var p = ctx.partner || dbFirst('Partners', { userId: ctx.user.id });
-    if (p) a.partner = { id: p.id, name: p.name, type: p.type, verified: bool(p.verified), userId: p.userId };
+    if (p) a.partner = { id: p.id, name: p.name, type: p.type, types: p.types || [p.type], verified: bool(p.verified), userId: p.userId };
   }
   return a;
 }
@@ -168,7 +168,9 @@ var RME_FUNCS = {
   'records.addendum': function (c, d) { return records_addendum(c, d); },
   'records.list': function (c, d) { return records_list(c, d); },
   'vaccines.save': function (c, d) { return vaccines_save(c, d); },
-  'prescriptions.save': function (c, d) { return prescriptions_save(c, d); }
+  'prescriptions.save': function (c, d) { return prescriptions_save(c, d); },
+  'pets.scan': function (c, d) { return pets_scan(c, d); },
+  'pets.requestAccess': function (c, d) { return pets_requestAccess(c, d); }
 };
 
 function internalExec_(op, d, actor) {

@@ -24,8 +24,10 @@ function products_mine(ctx) {
 function products_save(ctx, d) {
   req(d, ['name', 'category', 'price']);
   var p = myPartner_(ctx);
-  if (['shop', 'clinic', 'vet'].indexOf(p.type) < 0) fail('Jenis mitra ini tidak menjual produk', 403);
+  if (!hasAnyType_(p, ['shop', 'pharmacy', 'clinic', 'vet'])) fail('Jenis mitra ini tidak menjual produk', 403);
   if (PRODUCT_CATEGORIES.indexOf(d.category) < 0) fail('Kategori produk tidak valid');
+  // Permentan 18/2009: peredaran obat hewan hanya oleh pemegang izin usaha obat hewan / sarana medik veteriner
+  if (/^medicine_/.test(d.category) && !hasAnyType_(p, ['pharmacy', 'clinic', 'vet'])) fail('Menjual obat hewan memerlukan izin usaha obat hewan. Tambahkan jenis "Depo / toko obat hewan" di data mitra.', 403);
   var row = {
     name: str(d.name, 120), category: d.category, species: str(d.species, 60), price: Math.max(0, num(d.price)),
     stock: Math.max(0, Math.round(num(d.stock))), description: str(d.description, 1000), photo: str(d.photo),

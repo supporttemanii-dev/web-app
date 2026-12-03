@@ -36,6 +36,7 @@ function pets_get(ctx, d) {
   var pet = getPetChecked_(ctx, d.id);
   if (ctx.user.role === 'admin') audit(ctx.user.id, 'read_rme', 'Pets', pet.id);
   pet.age = ageText(pet.birthDate);
+  pet.numberFormatted = formatPetNo(pet.shareCode);
   pet.owner = pick(dbFind('Users', pet.ownerId) || {}, ['id', 'name', 'phone', 'city']);
   var partnerName = partnerNameMap_();
   var records = newest(dbWhere('MedicalRecords', { petId: pet.id }), 'visitDate').map(function (r) { r.partnerName = r.partnerName || partnerName[r.partnerId] || ''; return r; });
@@ -54,6 +55,7 @@ function pets_get(ctx, d) {
     reminders: dbWhere('Reminders', { petId: pet.id }).filter(function (r) { return !bool(r.done); }).sort(function (a, b) { return String(a.dueDate).localeCompare(String(b.dueDate)); })
   };
   if (pet.ownerId === ctx.user.id) {
+    out.requests = dbAll('AccessRequests', function (r) { return r.petId === pet.id && r.status === 'pending'; });
     out.access = dbAll('PetAccess', function (a) { return a.petId === pet.id && !bool(a.revoked) && (!a.until || a.until >= todayStr()); }).map(function (a) { a.partnerName = a.partnerName || partnerName[a.partnerId] || ''; return a; });
   }
   return out;
@@ -77,7 +79,7 @@ function pets_save(ctx, d) {
     return updated;
   }
   patch.ownerId = ctx.user.id;
-  patch.shareCode = newShareCode_();
+  patch.shareCode = newPetNo_(patch, ctx.user.city);
   patch.home = SHARD();
   var created = dbInsert('Pets', patch);
   if (patch.weightKg) dbInsert('Weights', { petId: created.id, date: todayStr(), weightKg: num(patch.weightKg) });
@@ -221,7 +223,7 @@ function prescriptions_save(ctx, d) {
   var fw = forwardRme_(ctx, 'prescriptions.save', d.petId, d); if (fw !== undefined) return fw;
   var pet = getPetChecked_(ctx, d.petId);
   var partner = myPartner_(ctx);
-  if (partner.type !== 'vet' && partner.type !== 'clinic') fail('Hanya dokter hewan/klinik yang dapat menulis resep', 403);
+  if (!isMedic_(partner)) fail('Hanya dokter hewan/klinik yang dapat menulis resep', 403);
   var items = (d.items || []).filter(function (i) { return i && i.name; }).slice(0, 20);
   if (!items.length) fail('Resep kosong');
   var warnings = drugWarnings_(pet, items);

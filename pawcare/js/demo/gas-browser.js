@@ -95,7 +95,7 @@
   const cache = {};
   const TZ = 'Asia/Makassar';
   window.SpreadsheetApp = { getActiveSpreadsheet: () => ss, openById: () => ss, create: () => ss, getUi: () => { throw new Error('no ui'); } };
-  window.LockService = { getScriptLock: () => ({ waitLock() { }, releaseLock() { } }) };
+  window.LockService = { getScriptLock: () => ({ waitLock() { }, tryLock() { return true; }, releaseLock() { } }) };
   window.CacheService = { getScriptCache: () => ({ get: k => cache[k] || null, put: (k, v) => { cache[k] = v; }, remove: k => { delete cache[k]; } }) };
   window.PropertiesService = { getScriptProperties: () => ({ getProperty: k => (props[k] === undefined ? null : props[k]), setProperty: (k, v) => { props[k] = String(v); store.set('props', props); }, deleteProperty: k => { delete props[k]; store.set('props', props); } }) };
   window.Session = { getScriptTimeZone: () => TZ };

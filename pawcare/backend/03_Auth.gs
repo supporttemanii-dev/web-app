@@ -10,7 +10,11 @@ function publicUser_(u) {
   o.home = u.home || SHARD() || '';
   o.shards = u.shards || [];
   o.isMember = !!(u.membershipUntil && u.membershipUntil >= todayStr());
-  if (u.role === 'partner') o.partner = dbFirst('Partners', { userId: u.id });
+  if (u.role === 'partner') {
+    var pp = dbFirst('Partners', { userId: u.id });
+    if (pp) { pp = Object.assign({}, pp); delete pp.legalData; delete pp.verification; }
+    o.partner = pp;
+  }
   return o;
 }
 
@@ -20,8 +24,10 @@ function auth_register(ctx, d) {
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) fail('Format email tidak valid');
   if (String(d.password).length < 8) fail('Password minimal 8 karakter');
   if (dbFirst('Users', { email: email })) fail('Email sudah terdaftar');
-  var role = d.partnerType ? 'partner' : 'owner';
-  if (d.partnerType && PARTNER_TYPES.indexOf(d.partnerType) < 0) fail('Jenis mitra tidak valid');
+  var ptypes = d.partnerTypes || (d.partnerType ? [d.partnerType] : null);
+  if (ptypes && !Array.isArray(ptypes)) ptypes = String(ptypes).split(',');
+  var role = ptypes && ptypes.length ? 'partner' : 'owner';
+  if (role === 'partner') ptypes.forEach(function (t) { if (PARTNER_TYPES.indexOf(t) < 0) fail('Jenis mitra tidak valid: ' + t); });
   registerInMaster_(email, true);
 
   var salt = uid('s');
@@ -35,12 +41,12 @@ function auth_register(ctx, d) {
 
   if (role === 'partner') {
     dbInsert('Partners', {
-      userId: user.id, type: d.partnerType, name: str(d.businessName || d.name, 100), city: str(d.city, 60),
+      userId: user.id, type: ptypes[0], types: ptypes, onboardingStatus: 'draft', legalData: {}, verification: {}, name: str(d.businessName || d.name, 100), city: str(d.city, 60),
       address: str(d.address, 200), phone: user.phone, licenseNo: str(d.licenseNo, 60),
-      rating: 0, ratingCount: 0, verified: false, online: false, chatPrice: d.partnerType === 'vet' ? 50000 : '',
+      rating: 0, ratingCount: 0, verified: false, online: false, chatPrice: ptypes.indexOf('vet') >= 0 || ptypes.indexOf('clinic') >= 0 ? 50000 : '',
       commissionRate: '', open24h: false, homeVisit: false, species: ['kucing', 'anjing'], specialties: []
     });
-    notifyAdmins_('Mitra baru menunggu verifikasi', user.name + ' (' + d.partnerType + ')', '#/admin/partners');
+    // admin diberi tahu saat mitra mengirim data lengkap (partners.submitOnboarding)
   }
   if (referrer) {
     var bonus = num(setting('referral_bonus_points'));
@@ -48,7 +54,7 @@ function auth_register(ctx, d) {
     dbUpdate('Users', user.id, { points: bonus });
     notify(referrer.id, 'transaction', 'Bonus referral', user.name + ' bergabung memakai kodemu. +' + bonus + ' poin', '#/account');
   }
-  notify(user.id, 'info', 'Selamat datang di ' + setting('appName') + '!', role === 'owner' ? 'Tambahkan hewan pertamamu untuk membuat jadwal vaksin otomatis.' : 'Lengkapi profil & dokumen izin agar akunmu diverifikasi admin.', role === 'owner' ? '#/pets/new' : '#/p/profile');
+  notify(user.id, 'info', 'Selamat datang di ' + setting('appName') + '!', role === 'owner' ? 'Tambahkan hewan pertamamu untuk membuat jadwal vaksin otomatis.' : 'Lengkapi data & dokumen legal agar akunmu diverifikasi admin.', role === 'owner' ? '#/pets/new' : '#/p/onboarding');
   return auth_issue_(dbFind('Users', user.id));
 }
 

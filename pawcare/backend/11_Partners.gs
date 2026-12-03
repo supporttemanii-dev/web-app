@@ -1,7 +1,7 @@
 /** Mitra (dokter, klinik, groomer, hotel, toko, lab), layanan, jadwal & kuota, ulasan. */
 
 function partnerCard_(p) {
-  return pick(p, ['id', 'type', 'name', 'city', 'address', 'photo', 'rating', 'ratingCount', 'online', 'chatPrice', 'specialties', 'species', 'open24h', 'homeVisit', 'bio', 'lat', 'lng', 'verified']);
+  return pick(p, ['id', 'type', 'types', 'name', 'city', 'address', 'photo', 'rating', 'ratingCount', 'online', 'chatPrice', 'specialties', 'species', 'open24h', 'homeVisit', 'bio', 'lat', 'lng', 'verified']);
 }
 
 function partners_search(ctx, d) {
@@ -14,7 +14,7 @@ function partners_search(ctx, d) {
   }
   var rows = dbAll('Partners', function (p) {
     if (!bool(p.verified)) return false;
-    if (d.type && p.type !== d.type) return false;
+    if (d.type && !hasType_(p, d.type)) return false;
     if (categoryPartners && !categoryPartners[p.id]) return false;
     if (city && String(p.city).toLowerCase().indexOf(city) < 0) return false;
     if (d.open24h && !bool(p.open24h)) return false;
@@ -51,7 +51,7 @@ function partners_get(ctx, d) {
       r.userName = String((dbFind('Users', r.userId) || {}).name || 'Pengguna').split(' ')[0];
       return r;
     }),
-    products: p.type === 'shop' || p.type === 'clinic' ? dbAll('Products', function (x) { return x.partnerId === p.id && bool(x.active) && bool(x.listed); }).slice(0, 30) : [],
+    products: hasAnyType_(p, ['shop', 'pharmacy', 'clinic', 'vet']) ? dbAll('Products', function (x) { return x.partnerId === p.id && bool(x.active) && bool(x.listed); }).slice(0, 30) : [],
     events: dbAll('Events', function (e) { return e.partnerId === p.id && bool(e.active) && e.date >= todayStr(); })
   };
 }
@@ -63,17 +63,13 @@ function partners_me(ctx) {
 
 function partners_update(ctx, d) {
   var p = myPartner_(ctx);
-  var fields = ['name', 'city', 'address', 'lat', 'lng', 'phone', 'bio', 'licenseNo', 'licenseFileId', 'specialties', 'species', 'open24h', 'homeVisit', 'chatPrice', 'bankName', 'bankAccount', 'bankHolder', 'photo'];
+  // Data legal & rekening hanya lewat partners.saveOnboarding (diverifikasi admin), bukan di sini.
+  var fields = ['name', 'city', 'address', 'lat', 'lng', 'phone', 'bio', 'specialties', 'species', 'open24h', 'homeVisit', 'chatPrice', 'photo'];
   var patch = pick(d, fields);
-  ['name', 'city', 'address', 'phone', 'bio', 'licenseNo', 'bankName', 'bankAccount', 'bankHolder'].forEach(function (k) { if (patch[k] !== undefined) patch[k] = str(patch[k], 500); });
+  ['name', 'city', 'address', 'phone', 'bio'].forEach(function (k) { if (patch[k] !== undefined) patch[k] = str(patch[k], 500); });
   if (typeof patch.specialties === 'string') patch.specialties = patch.specialties.split(',').map(function (s) { return s.trim(); }).filter(String);
   if (typeof patch.species === 'string') patch.species = patch.species.split(',').map(function (s) { return s.trim().toLowerCase(); }).filter(String);
   if (patch.chatPrice !== undefined) patch.chatPrice = Math.max(0, num(patch.chatPrice));
-  // Mengubah nomor izin membuat status verifikasi diperiksa ulang
-  if (patch.licenseNo !== undefined && patch.licenseNo !== p.licenseNo && bool(p.verified)) {
-    patch.verified = false;
-    notifyAdmins_('Mitra mengubah nomor izin', p.name, '#/admin/partners');
-  }
   return dbUpdate('Partners', p.id, patch);
 }
 

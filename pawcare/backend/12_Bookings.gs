@@ -178,7 +178,7 @@ function bookings_complete(ctx, d) {
   if (['paid', 'checked_in'].indexOf(b.status) < 0) fail('Status booking: ' + b.status);
   dbUpdate('Bookings', b.id, { status: 'done', partnerNotes: str(d.partnerNotes, 1000), beforePhoto: str(d.beforePhoto), afterPhoto: str(d.afterPhoto) });
   var pet = dbFind('Pets', b.petId);
-  if (d.record && (p.type === 'vet' || p.type === 'clinic')) {
+  if (d.record && isMedic_(p)) {
     var rec = d.record; rec.petId = b.petId; rec.type = rec.type || 'visit'; rec.refType = 'booking'; rec.refId = b.id;
     records_save(ctx, rec);
   } else if (['grooming', 'hotel', 'sitter'].indexOf(b.category) >= 0) {
@@ -211,12 +211,13 @@ function bookings_walkIn(ctx, d) {
   var p = myPartner_(ctx);
   if (!bool(p.verified)) fail('Akun belum diverifikasi');
   var pet;
-  if (d.shareCode && !isLocalId(str(d.shareCode).toUpperCase())) {
-    var att = callShard(shardOf(str(d.shareCode).toUpperCase()), 'walkinAttach', { shareCode: d.shareCode, partner: { id: p.id, name: p.name } });
+  if (d.shareCode) d.shareCode = normalizePetNo_(d.shareCode).code || str(d.shareCode).toUpperCase();
+  if (d.shareCode && !isLocalId(d.shareCode)) {
+    var att = callShard(shardOf(d.shareCode), 'walkinAttach', { shareCode: d.shareCode, partner: { id: p.id, name: p.name } });
     pet = upsertShadowPet_(att.pet);
   } else if (d.shareCode) {
-    pet = dbFirst('Pets', { shareCode: str(d.shareCode).toUpperCase() });
-    if (!pet) fail('Kode hewan tidak ditemukan');
+    pet = findPetByNo_(d.shareCode);
+    if (!pet) fail('Nomor ID hewan tidak ditemukan');
   } else {
     req(d, ['ownerName', 'ownerPhone', 'petName', 'species']);
     var phone = str(d.ownerPhone, 20);
@@ -229,7 +230,9 @@ function bookings_walkIn(ctx, d) {
       });
       if (d.ownerEmail) registerInMaster_(str(d.ownerEmail).toLowerCase(), false);
     }
-    pet = dbInsert('Pets', { ownerId: owner.id, name: str(d.petName, 60), species: str(d.species, 30), breed: str(d.breed, 60), sex: str(d.sex), shareCode: newShareCode_(), weightKg: num(d.weightKg) || '', home: SHARD() });
+    var newPet = { ownerId: owner.id, name: str(d.petName, 60), species: str(d.species, 30), breed: str(d.breed, 60), sex: str(d.sex), weightKg: num(d.weightKg) || '', home: SHARD() };
+    newPet.shareCode = newPetNo_(newPet, owner.city || p.city);
+    pet = dbInsert('Pets', newPet);
     generateReminders_(pet);
   }
   var service = d.serviceId ? dbGet('Services', d.serviceId) : null;

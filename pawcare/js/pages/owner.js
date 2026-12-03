@@ -56,7 +56,7 @@
     PC.render({ title: 'Hewanku', nav: 'pets', actions: `<a class="btn sm" href="#/pets/new">${icon('plus', 16)} Tambah</a>`, html: `<div class="page" id="list">${PC.skeleton(3)}</div>` });
     PC.invalidatePets();
     const pets = await myPets();
-    $('#list').innerHTML = pets.length ? pets.map(p => `<a class="card click row" href="#/pets/${p.id}" style="color:inherit">${PC.avatar(p.name, p.photo, 'lg')}<div class="grow"><h3>${esc(p.name)}</h3><p class="small muted">${esc(p.species)}${p.breed ? ' · ' + esc(p.breed) : ''} · ${esc(p.sex || '')} · ${esc(p.age || '')}</p><p class="tiny muted">${p.weightKg ? p.weightKg + ' kg · ' : ''}ID ${esc(p.shareCode)}</p>${p.nextReminder ? `<p class="tiny mt" style="color:var(--accent)">${esc(p.nextReminder.title.split(' — ')[0])} · ${PC.date(p.nextReminder.dueDate)}</p>` : ''}</div><span class="chev">${icon('chev')}</span></a>`).join('')
+    $('#list').innerHTML = pets.length ? pets.map(p => `<a class="card click row" href="#/pets/${p.id}" style="color:inherit">${PC.avatar(p.name, p.photo, 'lg')}<div class="grow"><h3>${esc(p.name)}</h3><p class="small muted">${esc(p.species)}${p.breed ? ' · ' + esc(p.breed) : ''} · ${esc(p.sex || '')} · ${esc(p.age || '')}</p><p class="tiny muted">${p.weightKg ? p.weightKg + ' kg · ' : ''}<span class="mono">ID ${esc(PC.petNo(p.shareCode))}</span></p>${p.nextReminder ? `<p class="tiny mt" style="color:var(--accent)">${esc(p.nextReminder.title.split(' — ')[0])} · ${PC.date(p.nextReminder.dueDate)}</p>` : ''}</div><span class="chev">${icon('chev')}</span></a>`).join('')
       : PC.empty('paw', 'Belum ada anabul', 'Tambahkan hewanmu untuk mulai mencatat kesehatan, vaksin, dan pertumbuhannya.', '<a class="btn" href="#/pets/new">Tambah hewan</a>');
   }, OWN);
 
@@ -112,15 +112,15 @@
     } else if (tab === 'layanan') {
       body = d.services.length ? d.services.map(s => `<div class="card"><div class="row between"><b class="small">${esc(PC.CAT[s.category] || s.category)} · ${esc(s.partnerName)}</b><span class="tiny muted">${PC.date(s.date)}</span></div>${s.partnerNotes ? `<p class="small mt">${esc(s.partnerNotes)}</p>` : ''}</div>`).join('') : PC.empty('scissors', 'Belum ada riwayat', 'Riwayat grooming & penitipan akan tercatat di sini.');
     } else if (tab === 'akses') {
-      body = `<div class="card center"><p class="small muted">Tunjukkan QR atau kode ini di klinik mana pun. Klinik hanya dapat membuka rekam medis jika kamu memberi akses atau sedang punya janji aktif.</p><div id="qr" class="mt"></div><p class="code mt">${esc(pet.shareCode)}</p><button class="btn ghost sm mt" id="shr">Bagikan kode</button></div>
+      body = `<a class="card click row idlink" href="#/pets/${pet.id}/card" style="color:inherit">${icon('card', 30)}<div class="grow"><b>Kartu ID digital & QR layanan</b><p class="tiny muted">Tunjukkan QR layanan di klinik/groomer/lab mana pun untuk menghubungkan rekam medis.</p><p class="mono small mt">${esc(PC.petNo(pet.shareCode))}</p></div><span class="chev">${icon('chev')}</span></a>
+        ${(d.requests || []).length ? `<div class="section"><div class="section-head"><h3>Permintaan akses</h3></div><div class="card">${d.requests.map(r => `<div class="list-item"><div class="grow"><b class="small">${esc(r.partnerName)}</b><p class="tiny muted">${esc(r.reason || '')} · ${PC.datetime(r.createdAt)}</p></div><button class="btn sm" data-rq="${r.id}" data-ap="1">Setujui</button><button class="btn sm line" data-rq="${r.id}">Tolak</button></div>`).join('')}</div></div>` : ''}
         <div class="section"><div class="section-head"><h3>Klinik dengan akses</h3></div>${(d.access || []).length ? `<div class="card">${d.access.map(a => `<div class="list-item"><div class="grow"><b class="small">${esc(a.partnerName)}</b><p class="tiny muted">Sejak ${PC.date(a.createdAt)}</p></div><button class="btn sm danger" data-revoke="${a.id}">Cabut</button></div>`).join('')}</div>` : '<p class="small muted">Belum ada akses permanen. Akses sementara diberikan otomatis saat kamu membuat janji/konsultasi (30 hari).</p>'}</div>`;
     }
-    $('#pv').innerHTML = `<div class="card" style="border-radius:0"><div class="row">${PC.avatar(pet.name, pet.photo, 'lg')}<div class="grow"><h2>${esc(pet.name)}</h2><p class="small muted">${esc(pet.species)} · ${esc(pet.age || '')}</p><p class="tiny muted">ID ${esc(pet.shareCode)}</p></div></div></div>
+    $('#pv').innerHTML = `<div class="card" style="border-radius:0"><div class="row">${PC.avatar(pet.name, pet.photo, 'lg')}<div class="grow"><h2>${esc(pet.name)}</h2><p class="small muted">${esc(pet.species)} · ${esc(pet.age || '')}</p><p class="tiny muted mono">ID ${esc(PC.petNo(pet.shareCode))}</p></div><a class="btn sm" href="#/pets/${pet.id}/card">${icon('card', 16)} Kartu ID</a></div></div>
       <div class="tabs" style="top:56px">${tabs.map(t => `<a class="tab ${t[0] === tab ? 'on' : ''}" href="#/pets/${pet.id}?t=${t[0]}">${t[1]}</a>`).join('')}</div><div class="page">${body}</div>`;
     $$('[data-done]').forEach(b => b.onclick = async () => { await api('reminders.done', { id: b.dataset.done }); PC.invalidatePets(); b.closest('.list-item').remove(); });
     $$('[data-revoke]').forEach(b => b.onclick = async () => { if (await PC.confirm('Cabut akses?', 'Klinik tidak dapat lagi membuka rekam medis hewan ini.', 'Cabut')) { await api('pets.revokeAccess', { accessId: b.dataset.revoke }); b.closest('.list-item').remove(); } });
-    if ($('#qr')) PC.qr($('#qr'), pet.shareCode);
-    if ($('#shr')) $('#shr').onclick = () => PC.share('Kode RME ' + pet.name, `Kode rekam medis ${pet.name} di ${PC.cfg.APP_NAME}: ${pet.shareCode}`);
+    $$('[data-rq]').forEach(b => b.onclick = () => PC.busy(b, async () => { await api('pets.respondAccess', { id: b.dataset.rq, approve: !!b.dataset.ap }); location.reload(); }));
     if ($('#wf')) $('#wf').onsubmit = e => { e.preventDefault(); PC.busy($('#wf .btn'), async () => { await api('pets.addWeight', { petId: pet.id, weightKg: Number($('#wf input').value) }); PC.invalidatePets(); location.reload(); }); };
     if ($('#addvax')) $('#addvax').onclick = () => {
       PC.modal('Catat vaksin / obat', `<form id="vf">${PC.fields([{ name: 'kind', label: 'Jenis', type: 'select', options: [['vaccine', 'Vaksin'], ['deworm', 'Obat cacing'], ['flea', 'Obat kutu']] }, { name: 'name', label: 'Nama vaksin/obat', required: true }, { name: 'date', label: 'Tanggal diberikan', type: 'date', required: true, value: PC.today() }, { name: 'nextDue', label: 'Jadwal berikutnya', type: 'date' }, { name: 'batch', label: 'No. batch (lihat stiker buku vaksin)' }])}<button class="btn block">Simpan</button></form>`, m => {
@@ -160,42 +160,67 @@
   }, OWN);
 
   /* ------------------------- Konsultasi chat ------------------------- */
+  /** Slot waktu konsultasi terjadwal: 07:00–21:30 tiap 30 menit, maks. 7 hari. */
+  const consultSlots = date => {
+    const out = [], now = Date.now() + 15 * 60000;
+    for (let h = 7; h < 22; h++) for (const m of [0, 30]) {
+      const t = new Date(date + 'T' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':00');
+      if (t.getTime() > now) out.push([t.toISOString(), String(h).padStart(2, '0') + '.' + String(m).padStart(2, '0')]);
+    }
+    return out;
+  };
+
   route('/consult/new', async (p, q) => {
     PC.render({ title: 'Chat dokter hewan', back: true, noNav: true, html: `<div class="page" id="cv">${PC.skeleton(3)}</div>` });
     const pets = await myPets();
     if (!pets.length) { $('#cv').innerHTML = PC.empty('paw', 'Tambahkan hewan dulu', 'Dokter perlu tahu siapa pasiennya.', '<a class="btn" href="#/pets/new">Tambah hewan</a>'); return; }
     const cats = ['umum', 'kucing', 'anjing', 'kulit', 'eksotik', 'gigi', 'perilaku'];
-    let state = { petId: q.pet || pets[0].id, cat: 'umum', vet: q.vet || '' };
+    const opts = await api('consult.options', {}, { silent: true }).catch(() => ({ anyPrice: 50000, onlineCount: 0, dispatchSeconds: 30 }));
+    let state = { petId: q.pet || pets[0].id, cat: 'umum', vet: q.vet || 'any', when: 'now', date: PC.today(), slot: '' };
     const draw = async () => {
       const pet = pets.find(x => x.id === state.petId) || pets[0];
-      const vargs = { category: state.cat === 'umum' ? '' : state.cat, species: pet.species };
+      const vargs = { category: state.cat === 'umum' ? '' : state.cat, species: pet.species, includeOffline: state.when === 'later' };
       const vets = PC.multi ? await PC.apiAll('consult.vets', vargs, PC.state.shards.map(s => s.code)) : await api('consult.vets', vargs);
+      if (state.vet !== 'any' && !vets.some(v => v.id === state.vet)) state.vet = 'any';
+      const days = Array.from({ length: 7 }, (_, i) => PC.today(i));
+      const slots = consultSlots(state.date);
+      if (state.when === 'later' && !slots.some(s => s[0] === state.slot)) state.slot = slots[0] ? slots[0][0] : '';
       $('#cv').innerHTML = `
         <div class="step"><i>1</i>Untuk siapa?</div><div class="chips">${pets.map(x => `<button class="chip ${x.id === state.petId ? 'on' : ''}" data-pet="${x.id}">${esc(x.name)}</button>`).join('')}</div>
         <div class="step"><i>2</i>Ceritakan keluhannya</div><textarea class="input" id="complaint" placeholder="mis. Muntah 3x sejak pagi, tidak mau makan, masih minum…">${esc(PC.LS.get('complaint', ''))}</textarea>
         <label class="field mt"><span>Foto/video gejala (opsional)</span><input class="input" type="file" id="cfile" accept="image/*"></label>
-        <div class="step"><i>3</i>Pilih dokter</div><div class="chips mb">${cats.map(c => `<button class="chip ${c === state.cat ? 'on' : ''}" data-cat="${c}">${c[0].toUpperCase() + c.slice(1)}</button>`).join('')}</div>
-        ${vets.length ? vets.map(v => `<label class="card row click" style="cursor:pointer"><input type="radio" name="vet" value="${v.id}" ${state.vet === v.id ? 'checked' : ''} style="accent-color:var(--brand);width:18px;height:18px">${PC.avatar(v.name, v.photo)}<div class="grow"><b class="small">${esc(v.name)}</b><p class="tiny muted ellipsis">${esc((v.specialties || []).join(', ') || 'Umum')}${PC.multi ? ' · ' + esc(v.city || '') : ''}</p><p class="tiny">${PC.stars(v.rating, v.ratingCount)}</p></div><div class="center"><span class="dot"></span><p class="small bold">${rp(v.chatPrice)}</p></div></label>`).join('') : PC.empty('chat', 'Belum ada dokter online', 'Coba kategori lain atau buat janji di klinik.', '<a class="btn ghost" href="#/booking?category=clinic">Buat janji klinik</a>')}
+        <div class="step"><i>3</i>Kapan?</div>
+        <div class="seg wide"><label><input type="radio" name="when" value="now" ${state.when === 'now' ? 'checked' : ''}><span>${icon('bolt', 16)} Sekarang</span></label><label><input type="radio" name="when" value="later" ${state.when === 'later' ? 'checked' : ''}><span>${icon('cal', 16)} Jadwalkan</span></label></div>
+        ${state.when === 'later' ? `<div class="hscroll mt">${days.map(d => `<button class="chip ${d === state.date ? 'on' : ''}" data-day="${d}">${d === PC.today() ? 'Hari ini' : PC.date(d).replace(/ \d{4}$/, '')}</button>`).join('')}</div>
+          <div class="slotgrid mt">${slots.length ? slots.map(s => `<button class="slot ${s[0] === state.slot ? 'on' : ''}" data-slot="${s[0]}">${s[1]}</button>`).join('') : '<p class="small muted">Tidak ada slot tersisa hari ini, pilih hari lain.</p>'}</div>` : ''}
+        <div class="step"><i>4</i>Pilih dokter</div><div class="chips mb">${cats.map(c => `<button class="chip ${c === state.cat ? 'on' : ''}" data-cat="${c}">${c[0].toUpperCase() + c.slice(1)}</button>`).join('')}</div>
+        <label class="card row click vetopt any ${state.vet === 'any' ? 'on' : ''}"><input type="radio" name="vet" value="any" ${state.vet === 'any' ? 'checked' : ''}><span class="anyic">${icon('bolt', 22)}</span><div class="grow"><b class="small">Dokter mana saja yang tersedia</b><p class="tiny muted">Ditawarkan ke semua dokter ${state.when === 'now' ? 'online' : 'yang aktif pada slotmu'} — siapa cepat dia yang melayani. ${opts.onlineCount ? `<b style="color:var(--ok)">${opts.onlineCount} online</b>` : ''}</p></div><div class="center"><p class="small bold">${rp(opts.anyPrice)}</p><p class="tiny muted">tercepat</p></div></label>
+        ${vets.map(v => `<label class="card row click vetopt ${state.vet === v.id ? 'on' : ''}"><input type="radio" name="vet" value="${v.id}" ${state.vet === v.id ? 'checked' : ''}>${PC.avatar(v.name, v.photo)}<div class="grow"><b class="small">${esc(v.name)}</b><p class="tiny muted ellipsis">${esc((v.specialties || []).join(', ') || 'Umum')}${PC.multi ? ' · ' + esc(v.city || '') : ''}</p><p class="tiny">${PC.stars(v.rating, v.ratingCount)}</p></div><div class="center"><span class="dot ${PC.bool(v.online) ? '' : 'off'}"></span><p class="small bold">${rp(v.chatPrice)}</p></div></label>`).join('')}
+        <div class="notice info mt"><div class="tiny">${icon('bolt', 14)} Jika dokter pilihanmu tidak merespons dalam <b>${opts.dispatchSeconds || 30} detik</b>${state.when === 'later' ? ' saat jadwal tiba' : ''}, konsultasi otomatis ditawarkan ke semua dokter lain yang tersedia. Dokter pertama yang menerima akan melayanimu; harga tidak berubah.</div></div>
         <div class="card flat mt"><div class="row"><input class="input" id="voucher" placeholder="Kode voucher (mis. PAWBARU)"><button class="btn line sm" id="cv-check">Pakai</button></div><p class="tiny mt" id="vmsg"></p>
         ${Number(PC.state.user.points) > 0 ? `<label class="check mt"><input type="checkbox" id="usepts"><span class="small">Pakai ${Number(PC.state.user.points).toLocaleString('id-ID')} poin</span></label>` : ''}
-        <label class="check"><input type="checkbox" id="consent" checked><span class="small">Saya setuju dokter melihat rekam medis hewan ini selama konsultasi.</span></label></div>
-        <p class="tiny muted mt">Chat ${PC.state.settings.followupDays || 3} hari konsultasi lanjutan gratis. Jika dokter tidak merespons, dana bisa dikembalikan. Untuk kondisi darurat, segera ke <a href="#/emergency">klinik 24 jam</a>.</p>
+        <label class="check"><input type="checkbox" id="consent" checked><span class="small">Saya setuju dokter yang melayani melihat rekam medis hewan ini selama konsultasi.</span></label></div>
+        <p class="tiny muted mt">${PC.state.settings.followupDays || 3} hari konsultasi lanjutan gratis. Jika tidak ada dokter yang menerima, dana bisa dikembalikan. Untuk kondisi darurat, segera ke <a href="#/emergency">klinik 24 jam</a>.</p>
         <div style="height:80px"></div>
-        <div class="sticky-cta"><div><div class="grow"><p class="tiny muted">Total</p><b id="tot">-</b></div><button class="btn" id="go" style="flex:1">Bayar & mulai chat</button></div></div>`;
-      const price = () => { const v = vets.find(x => x.id === ($('input[name=vet]:checked') || {}).value); return v ? Number(v.chatPrice) : 0; };
-      const upd = () => { const disc = Number($('#voucher').dataset.amount || 0); $('#tot').innerHTML = price() ? (disc ? `<span class="strike small">${rp(price())}</span> ` : '') + rp(Math.max(0, price() - disc)) : '-'; };
-      $$('[data-pet]').forEach(b => b.onclick = () => { state.petId = b.dataset.pet; PC.LS.set('complaint', $('#complaint').value); draw(); });
-      $$('[data-cat]').forEach(b => b.onclick = () => { state.cat = b.dataset.cat; PC.LS.set('complaint', $('#complaint').value); draw(); });
-      $$('input[name=vet]').forEach(r => r.onchange = () => { state.vet = r.value; upd(); });
-      $('#cv-check').onclick = async () => { if (!price()) return PC.toast('Pilih dokter dulu'); try { const v = await api('vouchers.check', { code: $('#voucher').value, amount: price(), category: 'consult_chat' }, { shard: PC.shardOf(($('input[name=vet]:checked') || {}).value) }); $('#voucher').dataset.amount = v.amount; $('#vmsg').innerHTML = `<span style="color:var(--ok)">Hemat ${rp(v.amount)}</span>`; upd(); } catch (e) { $('#voucher').dataset.amount = 0; $('#vmsg').textContent = ''; upd(); } };
+        <div class="sticky-cta"><div><div class="grow"><p class="tiny muted" id="whenlbl">Total</p><b id="tot">-</b></div><button class="btn" id="go" style="flex:1">${state.when === 'later' ? 'Bayar & jadwalkan' : 'Bayar & mulai chat'}</button></div></div>`;
+      const keep = () => PC.LS.set('complaint', $('#complaint').value);
+      const price = () => state.vet === 'any' ? Number(opts.anyPrice) : Number((vets.find(x => x.id === state.vet) || {}).chatPrice || 0);
+      const upd = () => { const disc = Number($('#voucher').dataset.amount || 0); $('#tot').innerHTML = price() ? (disc ? `<span class="strike small">${rp(price())}</span> ` : '') + rp(Math.max(0, price() - disc)) : '-'; $('#whenlbl').textContent = state.when === 'later' && state.slot ? 'Total · ' + PC.datetime(state.slot) : 'Total'; };
+      $$('[data-pet]').forEach(b => b.onclick = () => { state.petId = b.dataset.pet; keep(); draw(); });
+      $$('[data-cat]').forEach(b => b.onclick = () => { state.cat = b.dataset.cat; keep(); draw(); });
+      $$('[data-day]').forEach(b => b.onclick = () => { state.date = b.dataset.day; keep(); draw(); });
+      $$('[data-slot]').forEach(b => b.onclick = () => { state.slot = b.dataset.slot; $$('[data-slot]').forEach(x => x.classList.toggle('on', x === b)); upd(); });
+      $$('input[name=when]').forEach(r => r.onchange = () => { state.when = r.value; keep(); draw(); });
+      $$('input[name=vet]').forEach(r => r.onchange = () => { state.vet = r.value; $$('.vetopt').forEach(l => l.classList.toggle('on', l.contains(r))); $('#voucher').dataset.amount = 0; $('#vmsg').textContent = ''; upd(); });
+      $('#cv-check').onclick = async () => { try { const v = await api('vouchers.check', { code: $('#voucher').value, amount: price(), category: 'consult_chat' }, { shard: state.vet === 'any' ? '' : PC.shardOf(state.vet) }); $('#voucher').dataset.amount = v.amount; $('#vmsg').innerHTML = `<span style="color:var(--ok)">Hemat ${rp(v.amount)}</span>`; upd(); } catch (e) { $('#voucher').dataset.amount = 0; $('#vmsg').textContent = ''; upd(); } };
       upd();
       $('#go').onclick = e => PC.busy(e.target, async () => {
-        const vet = ($('input[name=vet]:checked') || {}).value;
-        if (!vet) return PC.toast('Pilih dokter');
         if ($('#complaint').value.trim().length < 10) return PC.toast('Ceritakan keluhan lebih detail (min. 10 karakter)');
+        if (state.when === 'later' && !state.slot) return PC.toast('Pilih jam konsultasi');
+        const vet = state.vet === 'any' ? '' : state.vet;
         let fileId = '';
         if ($('#cfile').files[0]) fileId = (await PC.upload($('#cfile').files[0], true, 'pet', state.petId, PC.shardOf(vet))).id;
-        const r = await api('consult.create', { partnerId: vet, petId: state.petId, complaint: $('#complaint').value, category: state.cat, voucherCode: $('#voucher').dataset.amount ? $('#voucher').value : '', usePoints: $('#usepts') ? $('#usepts').checked : false, consent: $('#consent').checked, fileId });
+        const r = await api('consult.create', { partnerId: vet, petId: state.petId, complaint: $('#complaint').value, category: state.cat, scheduledAt: state.when === 'later' ? state.slot : '', voucherCode: $('#voucher').dataset.amount ? $('#voucher').value : '', usePoints: $('#usepts') ? $('#usepts').checked : false, consent: $('#consent').checked, fileId });
         PC.LS.del('complaint');
         PC.goPay(r.payment);
       });
@@ -229,6 +254,32 @@
       $$('[data-file]', box).forEach(b => b.onclick = () => openFile(b.dataset.file));
       if (msgs.length) window.scrollTo(0, document.body.scrollHeight);
     };
+    let offerEnd = 0, cdTimer = null;
+    PC.onLeave(() => clearInterval(cdTimer));
+    const setOffer = secs => { if (secs === null || secs === undefined) { offerEnd = 0; return; } offerEnd = Date.now() + secs * 1000; };
+    /** Tahap pencarian dokter: terjadwal → tawaran ke dokter pilihan (30 dtk) → terbuka untuk semua dokter. */
+    const waitingBanner = () => {
+      const mine = isVet && c.requestedPartnerId && PC.state.user.partner && c.requestedPartnerId === PC.state.user.partner.id;
+      const total = c.dispatchSeconds || 30;
+      if (c.stage === 'scheduled') return `<div class="notice info mt">${icon('cal', 18)}<div><b>Terjadwal ${PC.datetime(c.scheduledAt)}</b><p class="small mt">${isVet ? 'Tawaran aktif saat jadwal tiba.' : (c.requestedName ? esc(c.requestedName) + ' akan ditawari saat jadwal tiba. Bila tidak merespons ' + total + ' detik, dokter lain yang tersedia bisa mengambil alih.' : 'Dokter yang tersedia akan ditawari saat jadwal tiba.')}</p></div></div>`;
+      if (isVet) {
+        if (c.stage === 'offered' && mine) return `<div class="dispatch vet mt"><div class="ring" style="--p:1"><b id="cdn">${total}</b><span>detik</span></div><div class="grow"><b>Pasien memilih Anda</b><p class="small muted">Terima sebelum waktu habis, atau konsultasi ditawarkan ke dokter lain.</p><div class="grid2 mt"><button class="btn" id="acc">Terima</button><button class="btn line" id="dec">Tolak</button></div></div></div>`;
+        return `<div class="dispatch vet open mt"><span class="pulse">${icon('bolt', 22)}</span><div class="grow"><b>Konsultasi terbuka</b><p class="small muted">${c.requestedName ? esc(c.requestedName) + ' tidak merespons. ' : ''}Dokter pertama yang mengambil akan melayani.</p><button class="btn block mt" id="acc">Ambil konsultasi</button></div></div>`;
+      }
+      if (c.stage === 'offered') return `<div class="dispatch mt"><div class="ring" style="--p:1"><b id="cdn">${total}</b><span>detik</span></div><div class="grow"><b>Menunggu ${esc(c.requestedName || c.vetName)} merespons…</b><p class="small muted">Jika tidak merespons, kami tawarkan ke semua dokter lain yang tersedia. Kamu bisa menambah info di bawah.</p></div></div>`;
+      return `<div class="dispatch mt"><span class="pulse">${icon('search', 22)}</span><div class="grow"><b>Mencari dokter yang tersedia…</b><p class="small muted">${c.requestedName ? esc(c.requestedName) + ' belum merespons. ' : ''}Konsultasi sudah ditawarkan ke semua dokter online. Biasanya kurang dari 2 menit.</p>${c.canRefund ? '<button class="linkbtn small mt" id="rf">Belum ada dokter? Ajukan refund</button>' : ''}</div></div>`;
+    };
+    const runCountdown = () => {
+      clearInterval(cdTimer);
+      if (!offerEnd) return;
+      const total = (c.dispatchSeconds || 30) * 1000;
+      const tick = () => {
+        const left = Math.max(0, offerEnd - Date.now());
+        const el = $('#cdn'); if (el) { el.textContent = Math.ceil(left / 1000); el.parentNode.style.setProperty('--p', (left / total).toFixed(3)); }
+        if (left <= 0) { clearInterval(cdTimer); clearTimeout(timer); poll(); }
+      };
+      tick(); cdTimer = setInterval(tick, 250);
+    };
     const setBanner = (st, mins, room) => {
       status = st;
       $('#timer').textContent = st === 'active' && mins !== null ? mins + ' mnt' : '';
@@ -236,7 +287,7 @@
       $('#video').onclick = () => window.open('https://meet.jit.si/' + room, '_blank');
       const comp = $('#comp');
       let b = '';
-      if (st === 'waiting') b = isVet ? `<button class="btn block mt" id="acc">Terima konsultasi</button>` : `<div class="notice mt">Menunggu dokter menerima. Kamu tetap bisa menambah info.${c.canRefund ? ' <button class="linkbtn" id="rf">Ajukan refund</button>' : ''}</div>`;
+      if (st === 'waiting') b = waitingBanner();
       if (st === 'active' && isVet) b = `<button class="btn ghost block mt" id="fin">Akhiri & tulis ringkasan</button>`;
       if (st === 'done') {
         b = `<div class="notice info mt">Sesi selesai. ${c.summary ? 'Ringkasan: ' + esc(c.summary) : ''}</div>`;
@@ -245,7 +296,12 @@
       if (['refund_requested', 'refunded', 'expired'].indexOf(st) >= 0) b = `<div class="notice mt">${PC.badge(st)}</div>`;
       $('#banner').innerHTML = b;
       comp.classList.toggle('hidden', !(st === 'active' || (st === 'waiting' && !isVet)));
-      if ($('#acc')) $('#acc').onclick = e => PC.busy(e.target, async () => { await api('consult.accept', { id }); poll(); });
+      if ($('#acc')) $('#acc').onclick = e => PC.busy(e.target, async () => {
+        try { await api('consult.accept', { id }, { silent: true }); } catch (err) { PC.toast(err.message || 'Gagal', 'bad'); if (/diambil|akses/.test(err.message || '')) { location.hash = '#/p/consults'; return; } }
+        Object.assign(c, await api('consult.get', { id }, { silent: true })); clearTimeout(timer); poll();
+      });
+      if ($('#dec')) $('#dec').onclick = e => PC.busy(e.target, async () => { await api('consult.decline', { id }); PC.toast('Ditawarkan ke dokter lain'); location.hash = '#/p/consults'; });
+      if (st === 'waiting') runCountdown();
       if ($('#rf')) $('#rf').onclick = async () => { if (await PC.confirm('Ajukan refund?', 'Dana dikembalikan setelah diverifikasi admin.', 'Ajukan')) { await api('consult.requestRefund', { id }); location.reload(); } };
       if ($('#fu')) $('#fu').onclick = () => PC.modal('Konsultasi lanjutan', `<textarea class="input" id="fuc" placeholder="Bagaimana kondisinya sekarang?"></textarea><button class="btn block mt" id="fus">Kirim</button>`, m => { m.querySelector('#fus').onclick = e => PC.busy(e.target, async () => { const n = await api('consult.followup', { id, complaint: m.querySelector('#fuc').value }); PC.closeModal(); location.hash = '#/consult/' + n.id; }); });
       if ($('#rv')) $('#rv').onclick = () => PC.reviewModal('consult', id);
@@ -255,10 +311,12 @@
       try {
         const r = await api('consult.messages', { id, since: last }, { silent: true });
         draw(r.messages);
-        if (r.status !== status) { Object.assign(c, await api('consult.get', { id }, { silent: true })); }
+        const stageChanged = r.stage !== c.stage;
+        if (r.status !== status || stageChanged) { Object.assign(c, await api('consult.get', { id }, { silent: true })); if (!isVet && r.status === 'active' && $('.topbar h1')) $('.topbar h1').textContent = c.vetName; }
+        setOffer(r.offerSecondsLeft);
         setBanner(r.status, r.minutesLeft, r.videoRoom);
       } catch (e) { }
-      if (['waiting', 'active'].indexOf(status) >= 0) timer = setTimeout(poll, 4000);
+      if (['waiting', 'active'].indexOf(status) >= 0) timer = setTimeout(poll, status === 'waiting' ? 2500 : 4000);
     }
     PC.onLeave(() => clearTimeout(timer));
     const send = async () => {
@@ -272,6 +330,7 @@
     $('#txt').onkeydown = e => { if (e.key === 'Enter') send(); };
     $('#att').onchange = async () => { const f = $('#att').files[0]; if (!f) return; const up = await PC.upload(f, true, 'pet', c.petId, PC.shardOf(id)); await api('consult.send', { id, text: '(foto)', fileId: up.id }); poll(); };
     if (isVet && $('#pinfo')) $('#pinfo').onclick = () => PC.modal('Riwayat ' + c.petName, `<dl class="kv"><dt>Spesies</dt><dd>${esc(c.pet.species)} ${esc(c.pet.breed || '')}</dd><dt>Umur</dt><dd>${esc(c.pet.birthDate ? PC.date(c.pet.birthDate) : '-')}</dd><dt>Berat</dt><dd>${esc(c.pet.weightKg || '-')} kg</dd><dt>Alergi</dt><dd>${esc(c.pet.allergies || '-')}</dd><dt>Kronis</dt><dd>${esc(c.pet.chronic || '-')}</dd></dl><h3 class="mt2 mb">Kunjungan terakhir</h3>${c.history.map(recordCard).join('') || '<p class="muted small">Belum ada.</p>'}<h3 class="mt2 mb">Vaksin</h3>${c.vaccines.map(v => `<p class="small">${esc(v.name)} · ${PC.date(v.date)}</p>`).join('') || '<p class="muted small">Belum ada.</p>'}`);
+    setOffer(c.offerSecondsLeft);
     setBanner(c.status, c.minutesLeft, c.videoRoom);
     poll();
   };

@@ -69,11 +69,17 @@ const cc = ok(emu.call('consult.create', { partnerId: ayu.id, petId: mochi.id, c
 assert.strictEqual(cc.consultation.amount, 25000);
 assert(/#\/mockpay\//.test(cc.payment.link));
 ok(emu.call('payments.mockPay', { id: cc.payment.id }, owner), 'mock pay consult');
-const vetList = ok(emu.call('consult.mine', {}, vet), 'vet consults');
-assert.strictEqual(vetList[0].status, 'waiting');
+const vetQ = ok(emu.call('consult.queue', {}, vet), 'vet queue');
+assert(vetQ.offers.some(c => c.id === cc.consultation.id && c.offerSecondsLeft > 0 && c.offerSecondsLeft <= 30), 'offer to chosen vet with countdown');
+const vet2 = login('vet2@demo.test');
+assert(!ok(emu.call('consult.queue', {}, vet2), 'vet2 queue').open.some(c => c.id === cc.consultation.id), 'others not offered in first 30s');
+bad(emu.call('consult.accept', { id: cc.consultation.id }, vet2), 'other vet cannot take during 30s', /akses|tunggu/);
+const preView = ok(emu.call('consult.get', { id: cc.consultation.id }, vet), 'vet consult get (offer)');
+assert(preView.historyLocked, 'history locked before accept');
+ok(emu.call('consult.accept', { id: cc.consultation.id }, vet), 'accept');
 const vetView = ok(emu.call('consult.get', { id: cc.consultation.id }, vet), 'vet consult get (consent access)');
 assert(vetView.history.length === 1, 'vet sees history');
-ok(emu.call('consult.accept', { id: cc.consultation.id }, vet), 'accept');
+bad(emu.call('consult.accept', { id: cc.consultation.id }, vet2), 'no double take', /akses|diambil|Status/);
 const sent = ok(emu.call('consult.send', { id: cc.consultation.id, text: 'Hubungi saya di 0812 3456 7890 ya dok' }, owner), 'send');
 assert(/disembunyikan/.test(sent.text), 'phone masked: ' + sent.text);
 ok(emu.call('consult.send', { id: cc.consultation.id, text: 'Baik, apakah ada diare?' }, vet), 'vet send');
@@ -205,15 +211,111 @@ ok(emu.call('adoptions.interest', { id: ok(emu.call('adoptions.list', {}), 'adop
 ok(emu.call('insurance.apply', { petId: mochi.id, plan: 'Basic' }, owner), 'insurance');
 ok(emu.call('pets.grantAccess', { petId: mochi.id, partnerId: labs[0].id }, owner), 'grant');
 
-// ---------- registrasi & verifikasi mitra ----------
-const np = ok(emu.call('auth.register', { name: 'drh. Baru', email: 'baru@vet.id', phone: '0813', password: 'rahasia123', partnerType: 'vet', licenseNo: 'SIP-9', city: 'Badung' }), 'register partner');
+// ---------- registrasi & verifikasi mitra (multi-jenis, per dokumen) ----------
+const reqs = ok(emu.call('public.partnerRequirements', {}), 'requirements');
+assert(reqs.types.pharmacy && reqs.basis.permentan3_2019 && reqs.requirements.some(r => r.key === 'sipNo'), 'syarat + dasar hukum');
+const np = ok(emu.call('auth.register', { name: 'drh. Baru Santoso', email: 'baru@vet.id', phone: '0813', password: 'rahasia123', partnerTypes: ['vet', 'groomer'], city: 'Badung' }), 'register partner multi');
+assert.deepStrictEqual(np.user.partner.types, ['vet', 'groomer']);
 bad(emu.call('partners.setOnline', { online: true }, np.token), 'unverified cannot go online', /diverifikasi/);
+let ob = ok(emu.call('partners.onboarding', {}, np.token), 'onboarding');
+const keys = ob.status.items.map(i => i.key);
+assert(keys.includes('sipNo') && keys.includes('nib') && keys.includes('placePhoto') && !keys.includes('drugPermitNo') && !keys.includes('aktaFile'), 'syarat gabungan vet+groomer, perorangan');
+bad(emu.call('partners.submitOnboarding', {}, np.token), 'incomplete submit', /Belum lengkap/);
+assert.strictEqual(ok(emu.call('admin.partners', { status: 'pending' }, admin), 'pending0').length, 0, 'draft not in queue');
+const F = 'FILE-DEMO';
+const fields = { businessForm: 'perorangan', legalName: 'Baru Santoso', nik: '5103011201900002', ktpFile: F, selfieFile: F, nib: '9120009876543', kbli: '75001, 96909', nibFile: F, diplomaFile: F, sipNo: 'SIP/DRH/BDG/77', sipExpiry: '2020-01-01', sipFile: F, placePhoto: F, npwp: '5103011201900002', bankName: 'BPD Bali', bankAccount: '0123456789', bankHolder: 'Orang Lain', bankBookFile: F, agreeTerms: true, agreePdp: true, agreeTruth: true, agreeRx: true };
+ob = ok(emu.call('partners.saveOnboarding', { fields, photo: 'data:image/png;base64,AAAA', name: 'Praktik drh. Baru & Grooming' }, np.token), 'save onboarding');
+assert(ob.status.items.find(i => i.key === 'sipExpiry').error, 'SIP kedaluwarsa ditolak');
+bad(emu.call('partners.submitOnboarding', {}, np.token), 'expired sip', /SIP/);
+ok(emu.call('partners.saveOnboarding', { fields: { sipExpiry: '2030-12-31', nik: '123' } }, np.token), 'fix sip');
+bad(emu.call('partners.submitOnboarding', {}, np.token), 'bad nik', /NIK/);
+ok(emu.call('partners.saveOnboarding', { fields: { nik: '5103011201900002' } }, np.token), 'fix nik');
+bad(emu.call('partners.submitOnboarding', {}, np.token), 'bank holder mismatch', /pemilik rekening/);
+ok(emu.call('partners.saveOnboarding', { fields: { bankHolder: 'drh. BARU SANTOSO' } }, np.token), 'fix bank holder');
+ok(emu.call('partners.submitOnboarding', {}, np.token), 'submit');
+bad(emu.call('partners.saveOnboarding', { fields: { nib: '1' } }, np.token), 'locked while review', /diverifikasi/);
 const pend = ok(emu.call('admin.partners', { status: 'pending' }, admin), 'pending partners');
 assert.strictEqual(pend.length, 1);
-ok(emu.call('admin.verifyPartner', { id: pend[0].id, verified: true, commissionRate: 0.2 }, admin), 'verify');
+const det = ok(emu.call('admin.partnerDetail', { id: pend[0].id }, admin), 'partner detail');
+assert(det.partner.legalData.nik && det.status.complete);
+bad(emu.call('admin.reviewPartner', { id: pend[0].id, decision: 'verify' }, admin), 'verify needs item review', /ditandai/);
+ok(emu.call('admin.reviewPartner', { id: pend[0].id, decision: 'revision', note: 'Foto KTP buram', items: { ktpFile: { status: 'revise', note: 'Buram' } } }, admin), 'revision');
+ob = ok(emu.call('partners.onboarding', {}, np.token), 'onboarding after revision');
+assert(ob.status.status === 'revision' && ob.status.items.find(i => i.key === 'ktpFile').note === 'Buram');
+ok(emu.call('partners.saveOnboarding', { fields: { ktpFile: 'FILE-NEW' } }, np.token), 'reupload');
+ok(emu.call('partners.submitOnboarding', {}, np.token), 'resubmit');
+const allOk = {}; det.status.items.forEach(i => { allOk[i.key] = { status: 'ok' }; });
+ok(emu.call('admin.reviewPartner', { id: pend[0].id, decision: 'verify', items: allOk, commissionRate: 0.2 }, admin), 'verify');
 ok(emu.call('partners.setOnline', { online: true }, np.token), 'online');
+assert(ok(emu.call('partners.search', { type: 'groomer', city: 'Badung' }), 'search multi').items.some(x => x.id === pend[0].id), 'multi-type found as groomer');
+assert(ok(emu.call('consult.vets', {}), 'vets multi').some(x => x.id === pend[0].id), 'multi-type found as vet');
 ok(emu.call('services.save', { name: 'Konsultasi klinik', category: 'clinic', price: 100000 }, np.token), 'service');
 assert.strictEqual(ok(emu.call('schedules.generate', { weekdays: [1, 2, 3, 4, 5, 6, 7], start: '09:00', end: '12:00', quota: 5, days: 7 }, np.token), 'gen').created, 7);
+ok(emu.call('partners.setOnline', { online: false }, np.token), 'offline again');
+bad(emu.call('products.save', { name: 'Amoxicillin', category: 'medicine_rx', price: 1000, stock: 1 }, groomer), 'groomer cannot sell drugs', /tidak menjual|izin/);
+
+// ---------- kartu ID digital hewan ----------
+const vm = require('vm');
+const exec = code => { vm.runInContext('_DB = {}; _SETTINGS = null;', emu.ctx); return vm.runInContext(code, emu.ctx); };
+const card = ok(emu.call('pets.idCard', { id: mochi.id }, owner), 'id card');
+assert(/^5171\d{10}$/.test(card.number), 'nomor 14 digit kode Denpasar: ' + card.number);
+assert(exec(`luhnValid_('${card.number}')`), 'luhn');
+assert(/^5171 1 \d{4} \d{4} \d$/.test(card.numberFormatted));
+assert(card.rabies && card.serviceQr.startsWith('PCID1.'));
+bad(emu.call('pets.idCard', { id: mochi.id }, budi), 'other owner card', /milikmu/);
+const typo = card.number.slice(0, 13) + ((Number(card.number[13]) + 1) % 10);
+bad(emu.call('pets.scan', { code: typo }, vet2), 'luhn catches typo', /tidak valid/);
+bad(emu.call('pets.scan', { code: card.serviceQr.slice(0, -2) + 'ff' }, groomer), 'tampered qr', /tidak sah/);
+const lockedScan = ok(emu.call('pets.scan', { code: card.numberFormatted }, vet2), 'scan by number');
+assert(lockedScan.locked && lockedScan.pet.name === 'Mochi' && !lockedScan.records, 'nomor saja tidak membuka rekam medis');
+ok(emu.call('pets.requestAccess', { code: card.number, reason: 'Pasien datang ke praktik' }, vet2), 'request access');
+const rq = ok(emu.call('pets.accessRequests', {}, owner), 'requests');
+assert.strictEqual(rq.length, 1);
+ok(emu.call('pets.respondAccess', { id: rq[0].id, approve: true }, owner), 'approve');
+assert(ok(emu.call('pets.scan', { code: card.number }, vet2), 'scan after approve').records, 'access after approval');
+const viaQr = ok(emu.call('pets.scan', { code: card.serviceQr }, lab), 'scan service qr');
+assert(viaQr.via === 'qr' && viaQr.records.length >= 1, 'QR layanan membuka rekam medis');
+const expired = exec(`(function(){ var p = dbFind('Pets', '${mochi.id}'); var exp = Date.now() - 1000; return 'PCID1.' + p.shareCode + '.' + exp.toString(36) + '.' + hmacHex_('qr|' + p.shareCode + '|' + exp).slice(0, 20); })()`);
+bad(emu.call('pets.scan', { code: expired }, lab), 'expired qr', /kedaluwarsa/);
+const pub = ok(emu.call('public.petCard', { no: card.number }), 'public card');
+assert(pub.name === 'Mochi' && !pub.records && !pub.ownerPhone && pub.rabies && pub.lost, 'publik terbatas + status hilang');
+for (let i = 0; i < 5; i++) ok(emu.call('public.reportFound', { no: card.number, name: 'Penemu', phone: '0811', location: 'Renon' }), 'found ' + i);
+bad(emu.call('public.reportFound', { no: card.number, name: 'Spam', phone: '0' }), 'rate limit', /Terlalu/);
+assert(ok(emu.call('notifications.list', {}, owner), 'notif').items.some(n => /menemukan Mochi/.test(n.title)));
+
+// ---------- dispatch konsultasi 30 detik ----------
+const payConsult = d => { const r = ok(emu.call('consult.create', Object.assign({ petId: mochi.id, complaint: 'Gatal', consent: true }, d), owner), 'create'); ok(emu.call('payments.mockPay', { id: r.payment.id }, owner), 'pay'); return r.consultation.id; };
+// (a) dokter pilihan tidak merespons 30 detik → dokter lain mengambil alih
+const c1 = payConsult({ partnerId: ayu.id });
+assert.strictEqual(ok(emu.call('consult.get', { id: c1 }, owner), 'g').stage, 'offered');
+exec(`dbUpdate('Consultations', '${c1}', { offeredAt: new Date(Date.now() - 31000).toISOString() })`);
+const q2 = ok(emu.call('consult.queue', {}, vet2), 'vet2 queue after 30s');
+assert(q2.open.some(c => c.id === c1), 'broadcast ke dokter lain setelah 30 detik');
+const taken = ok(emu.call('consult.accept', { id: c1 }, vet2), 'vet2 takes over');
+assert(taken.takenOver && taken.status === 'active');
+bad(emu.call('consult.accept', { id: c1 }, vet), 'chosen vet too late', /diambil|akses/);
+const ownerView = ok(emu.call('consult.messages', { id: c1 }, owner), 'owner sees takeover');
+assert(ownerView.messages.some(m => /mengambil alih/.test(m.text)) && /Made/.test(ownerView.vetName));
+assert(ok(emu.call('consult.get', { id: c1 }, vet2), 'vet2 history').history.length >= 1, 'akses rekam medis pindah ke dokter pengambil alih');
+// (b) "dokter mana saja" → langsung terbuka, pertama menang
+const c2 = payConsult({});
+assert(ok(emu.call('consult.queue', {}, vet), 'q any').open.some(c => c.id === c2));
+ok(emu.call('consult.accept', { id: c2 }, vet), 'first wins');
+bad(emu.call('consult.accept', { id: c2 }, vet2), 'second loses', /diambil|akses/);
+// (c) dokter pilihan menolak → langsung dibuka
+const c3 = payConsult({ partnerId: ayu.id });
+ok(emu.call('consult.decline', { id: c3 }, vet), 'decline');
+assert(!ok(emu.call('consult.queue', {}, vet), 'q decl').open.some(c => c.id === c3), 'penolak tidak ditawari lagi');
+assert(ok(emu.call('consult.queue', {}, vet2), 'q decl2').open.some(c => c.id === c3));
+// (d) slot terjadwal: belum ditawarkan sebelum waktunya
+const c4 = payConsult({ partnerId: ayu.id, scheduledAt: new Date(Date.now() + 2 * 3600e3).toISOString() });
+const g4 = ok(emu.call('consult.get', { id: c4 }, owner), 'scheduled');
+assert(g4.stage === 'scheduled' && !g4.canRefund);
+assert(ok(emu.call('consult.queue', {}, vet), 'q sched').scheduled.some(c => c.id === c4));
+bad(emu.call('consult.accept', { id: c4 }, vet), 'too early', /Belum waktunya/);
+exec(`dbUpdate('Consultations', '${c4}', { scheduledAt: new Date(Date.now() - 1000).toISOString() })`);
+assert(ok(emu.call('consult.queue', {}, vet), 'q sched due').offers.some(c => c.id === c4), 'tawaran aktif saat slot tiba');
+bad(emu.call('consult.create', { petId: mochi.id, complaint: 'x', consent: true, scheduledAt: '2020-01-01T00:00:00Z' }, owner), 'past slot', /lewat/);
 
 // ---------- sandbox Mayar + webhook ----------
 emu.state.props.MAYAR_MODE = 'sandbox';

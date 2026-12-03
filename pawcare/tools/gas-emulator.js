@@ -77,7 +77,7 @@ function createEmulator(opts = {}) {
   };
 
   // ---------------- Services ----------------
-  const LockService = { getScriptLock: () => ({ waitLock() { }, releaseLock() { } }) };
+  const LockService = { getScriptLock: () => ({ waitLock() { }, tryLock() { return true; }, releaseLock() { } }) };
   const CacheService = { getScriptCache: () => ({ get: k => state.cache[k] || null, put: (k, v) => { state.cache[k] = v; }, remove: k => { delete state.cache[k]; } }) };
   const PropertiesService = {
     getScriptProperties: () => ({

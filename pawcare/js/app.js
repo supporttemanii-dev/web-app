@@ -53,7 +53,7 @@
     app.className = (wide ? 'wide ' : '') + (opts.noNav || !role ? 'nonav' : '');
     let nav = '';
     if (role && !opts.noNav) {
-      const items = NAVS[role].filter(n => !(n[0] === 'pconsults' && u.partner && ['vet', 'clinic'].indexOf(u.partner.type) < 0));
+      const items = NAVS[role].filter(n => !(n[0] === 'pconsults' && u.partner && !PC.hasType(u.partner, ['vet', 'clinic'])));
       nav = `<nav class="nav"><div><div class="navlogo">${icon('paw')} ${esc(PC.cfg.APP_NAME)}</div>${items.map(n => `<a href="${n[1]}" class="${opts.nav === n[0] ? 'on' : ''}">${icon(n[2])}<span>${n[3]}</span>${n[0] === 'notif' && PC.state.unread ? `<b class="count">${PC.state.unread}</b>` : ''}</a>`).join('')}</div></nav>`;
     }
     const backHref = typeof opts.back === 'string' ? opts.back : '';
@@ -77,6 +77,7 @@
   }
 
   /* ------------------------------ Auth ------------------------------ */
+  PC.afterAuth = afterAuth;
   function afterAuth(res) {
     PC.setSession(res.token, res.user);
     const next = PC.LS.get('afterLogin', '');
@@ -98,7 +99,7 @@
         <div class="row between mt"><a href="#/forgot" class="small">Lupa password?</a><a href="#/register" class="small bold">Daftar akun baru</a></div>
       </div>
       ${demo || PC.demo ? `<div class="notice info mt"><div><b>${PC.demo ? 'Mode demo: data tersimpan di browser ini' : 'Mode uji pembayaran aktif'}</b><p class="small mt">Pemilik: <a href="#" data-demo="owner@demo.test">owner@demo.test</a><br>Mitra: <a href="#" data-demo="vet@demo.test">vet@</a> · <a href="#" data-demo="clinic@demo.test">clinic@</a> · <a href="#" data-demo="groomer@demo.test">groomer@</a> · <a href="#" data-demo="shop@demo.test">shop@</a> · <a href="#" data-demo="lab@demo.test">lab@demo.test</a><br>Password: <b>demo12345</b>${PC.demo ? ' · Admin: <a href="#" data-demo="admin@pawcare.test" data-pw="admin12345">admin@pawcare.test</a> / admin12345' : ''}</p></div></div>` : ''}
-      <p class="center mt2"><a href="#/register?partner=1" class="small">Daftar sebagai mitra (dokter, klinik, groomer, toko)</a></p></div>` });
+      <p class="center mt2"><a href="#/register?partner=1" class="small">Daftar sebagai mitra (dokter hewan, klinik, groomer, pet shop, obat hewan, lab)</a></p></div>` });
     $$('[data-demo]').forEach(a => a.onclick = ev => { ev.preventDefault(); $('[name=email]').value = a.dataset.demo; $('[name=password]').value = a.dataset.pw || 'demo12345'; });
     $('#f').onsubmit = e => {
       e.preventDefault();
@@ -111,34 +112,7 @@
     };
   }, { auth: false });
 
-  PC.route('/register', (p, q) => {
-    const partner = q.partner === '1';
-    PC.render({
-      title: partner ? 'Daftar mitra' : 'Daftar akun', back: '#/login', noNav: true, html: `<div class="page"><div class="card"><form id="f">
-      ${partner ? '<div class="notice info mb">Akun mitra akan diverifikasi admin (STR/SIP, izin usaha) sebelum tampil di aplikasi.</div>' : ''}
-      ${PC.fields([
-        partner ? { name: 'partnerType', label: 'Jenis mitra', type: 'select', options: Object.entries(PC.PTYPE), required: true } : null,
-        partner ? { name: 'businessName', label: 'Nama praktik / usaha', required: true, placeholder: 'mis. Klinik Hewan Sehat' } : null,
-        { name: 'name', label: partner ? 'Nama penanggung jawab' : 'Nama lengkap', required: true },
-        { name: 'email', label: 'Email', type: 'email', required: true },
-        { name: 'phone', label: 'No. HP (WhatsApp)', type: 'tel', required: true, placeholder: '08…' },
-        PC.multi ? { name: 'shard', label: partner ? 'Kota praktik' : 'Kota tempat tinggal', type: 'select', required: true, options: PC.state.shards.map(s => [s.code, s.city]), value: PC.browseShard() } : { name: 'city', label: 'Kota', value: PC.cfg.DEFAULT_CITY },
-        partner ? { name: 'address', label: 'Alamat praktik' } : null,
-        partner ? { name: 'licenseNo', label: 'Nomor SIP / izin usaha' } : null,
-        { name: 'password', label: 'Password (min. 8 karakter)', type: 'password', required: true },
-        !partner ? { name: 'referralCode', label: 'Kode undangan (opsional)' } : null
-      ])}
-      <label class="check"><input type="checkbox" required><span class="small">Saya menyetujui Syarat & Ketentuan serta Kebijakan Privasi, termasuk pemrosesan data hewan dan pemilik sesuai UU Pelindungan Data Pribadi.</span></label>
-      <button class="btn block">Daftar</button></form></div></div>` });
-    $('#f').onsubmit = e => {
-      e.preventDefault();
-      PC.busy($('#f .btn'), async () => {
-        const d = await PC.readForm($('#f'));
-        if (PC.multi) { d.city = PC.shardCity(d.shard); PC.setBrowseShard(d.shard); }
-        afterAuth(await api('auth.register', d, { shard: d.shard }));
-      });
-    };
-  }, { auth: false });
+  // Pendaftaran (pemilik & mitra) ada di js/pages/legal.js
 
   PC.locateShard = async () => {
     if (!PC.multi) return '';
