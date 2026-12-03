@@ -1,6 +1,6 @@
 # Panduan setup server & deploy
 
-Waktu yang dibutuhkan ±30 menit. Yang Anda perlukan: akun Google, akun GitHub, dan akun Mayar (untuk pembayaran sungguhan).
+Waktu yang dibutuhkan ±45 menit. Versi lengkap bergambar langkah demi langkah ada di dokumen *Pedoman Pemasangan Server PawCare v1.4*. Yang Anda perlukan: akun Google, akun GitHub, dan akun Mayar (untuk pembayaran sungguhan).
 
 Ada tiga bagian: **(A)** backend di Google Sheets + Apps Script, **(B)** frontend di GitHub Pages, **(C)** pembayaran Mayar.
 
@@ -12,8 +12,10 @@ Ada tiga bagian: **(A)** backend di Google Sheets + Apps Script, **(B)** fronten
 
 1. Buka <https://sheets.new> → beri nama **PawCare Database**.
 2. Menu **Ekstensi → Apps Script**. Editor Apps Script terbuka (proyek ini "terikat" ke spreadsheet tadi).
-3. Hapus isi `Code.gs` bawaan.
-4. Untuk setiap file di folder `backend/` repo ini (`00_Config.gs` … `20_Setup.gs`), klik **+ → Script**, beri nama yang sama (tanpa `.gs`), lalu tempel isinya.
+3. Pasang kode, pilih **satu** cara:
+   - **Satu file (tercepat):** salin seluruh isi `dist/PawCare-Backend.gs` dan tempel menggantikan isi `Code.gs`.
+   - **Per file:** hapus `Code.gs`, lalu untuk setiap file di `backend/` (`00_Config.gs` … `20_Setup.gs`, 17 file) klik **+ → Script**, beri nama sama (tanpa `.gs`), tempel isinya.
+4. Jangan mencampur kedua cara dalam satu proyek (fungsi akan terdefinisi dua kali).
 5. Klik ikon roda gigi **Project Settings** → centang **Show "appsscript.json" manifest file in editor** → buka `appsscript.json` dan ganti isinya dengan `backend/appsscript.json`.
 
 > **Alternatif lebih cepat (clasp):** `npm i -g @google/clasp`, `clasp login`, salin `backend/.clasp.json.example` menjadi `backend/.clasp.json`, isi `scriptId` (Project Settings → Script ID), lalu `cd backend && clasp push`.
@@ -36,9 +38,9 @@ Ada tiga bagian: **(A)** backend di Google Sheets + Apps Script, **(B)** fronten
 1. Di editor, pilih fungsi **`setup`** pada dropdown → **Run**.
 2. Izinkan akses (Google akan memperingatkan "app isn't verified" karena ini skrip milik Anda sendiri → **Advanced → Go to … (unsafe) → Allow**).
 3. Buka **Execution log**: catat URL spreadsheet dan `WEBHOOK_TOKEN`.
-4. (Opsional, disarankan untuk uji coba) jalankan **`seedDemo`** untuk data contoh: 7 mitra demo, layanan, jadwal 14 hari, produk, artikel, voucher `PAWBARU`. Semua akun demo berpassword `demo12345`.
+4. (Opsional, disarankan untuk uji coba) jalankan **`seedDemo`** untuk data contoh: 8 mitra demo terverifikasi (termasuk `vet2@demo.test` untuk uji dispatch 30 detik), layanan, jadwal 14 hari, produk, artikel, voucher `PAWBARU`. Semua akun demo berpassword `demo12345`.
 
-Spreadsheet kini berisi 36 sheet (Users, Pets, MedicalRecords, Bookings, Payments, Ledger, …). **Jangan ubah urutan atau nama kolom baris pertama.** Menambah kolom baru aman: jalankan `setup()` lagi setelah memperbarui `00_Config.gs`.
+Spreadsheet kini berisi 37 sheet (Users, Pets, MedicalRecords, Bookings, Payments, Ledger, …). **Jangan ubah urutan atau nama kolom baris pertama.** Menambah kolom baru aman: jalankan `setup()` lagi setelah memperbarui `00_Config.gs`.
 
 ### A4. Deploy sebagai Web App
 
@@ -82,7 +84,7 @@ Jika repo sudah di-push dan GitHub Pages aktif (lihat README), aplikasi sudah be
 1. Buat akun uji di dashboard sandbox Mayar (dokumentasi webhook Mayar menyebut <https://web.mayar.io> untuk pengujian).
 2. **Integration → API Key** → salin API key sandbox.
 3. Script Properties: `MAYAR_MODE` = `sandbox`, `MAYAR_API_KEY` = key sandbox.
-4. Jika dokumentasi Mayar menunjukkan base URL sandbox berbeda dari `https://api.mayar.club/hl/v1` (dokumentasi Mayar menyebut `api.mayar.club` dan `api.mayar.io` di halaman berbeda), set `MAYAR_BASE_URL` sesuai yang berlaku untuk akun Anda.
+4. Server memakai `https://api.mayar.io/hl/v1` untuk sandbox (alamat sandbox di dokumentasi *Create Invoice* Mayar). Bila dashboard Mayar Anda menyebut alamat lain, set `MAYAR_BASE_URL`.
 5. **Integration → Webhook** → URL webhook: `WEB_APP_URL?token=WEBHOOK_TOKEN` (token dari log setup). Simpan, lalu klik *Test*.
 6. Mengubah Script Properties **tidak** perlu deploy ulang; nilainya dibaca saat runtime.
 
@@ -107,7 +109,7 @@ Jika repo sudah di-push dan GitHub Pages aktif (lihat README), aplikasi sudah be
 ## D. Uji lokal tanpa akun Google
 
 ```bash
-node tools/test-backend.js     # 136 pemeriksaan end-to-end backend (emulator Apps Script)
+node tools/test-backend.js     # 212 pemeriksaan end-to-end backend (emulator Apps Script)
 node tools/dev-server.js       # aplikasi lengkap di http://localhost:8080 dengan data demo
 node tools/build-demo.js       # wajib setelah mengubah backend/: perbarui mode demo (js/demo/backend.js)
 ```
@@ -153,4 +155,4 @@ Konsekuensi praktis:
 
 ## G. Memperbarui versi
 
-Setelah menyalin file `backend/*.gs` versi baru ke proyek Apps Script, jalankan **`setup`** sekali lagi: kolom & sheet baru (mis. `AccessRequests`, kolom data legal mitra, kolom dispatch konsultasi) ditambahkan tanpa menghapus data. Lalu **Deploy → Manage deployments → Edit → Version: New version** (jangan "New deployment", agar URL tetap sama). Nomor ID hewan lama (8 karakter) tetap bisa dicari; nomor 14 digit dibuat otomatis saat pemilik membuka kartu ID. Mitra lama berstatus terverifikasi tetap aktif, tetapi dianjurkan melengkapi data legal lewat menu **Data legal & verifikasi**.
+Setelah menyalin file `backend/*.gs` versi baru ke proyek Apps Script, jalankan **`setup`** sekali lagi: kolom & sheet baru (mis. `AccessRequests`, kolom data legal mitra, kolom dispatch konsultasi) ditambahkan tanpa menghapus data. Lalu **Deploy → Manage deployments → Edit → Version: New version** (jangan "New deployment", agar URL tetap sama). Nomor ID hewan lama (8 karakter) tetap bisa dicari; `setup` otomatis memberi nomor 14 digit ke semua hewan lama dan melengkapi kolom mitra lama. Pengguna mode demo yang pernah membuka versi lama juga dimigrasi otomatis di browser. Mitra lama berstatus terverifikasi tetap aktif, tetapi dianjurkan melengkapi data legal lewat menu **Data legal & verifikasi**.

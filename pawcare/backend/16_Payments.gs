@@ -3,7 +3,7 @@
  * Script Properties:
  *   MAYAR_MODE      = mock | sandbox | live   (mock: tombol simulasi bayar, tanpa Mayar)
  *   MAYAR_API_KEY   = API key dari dashboard Mayar (Integration → API Key)
- *   MAYAR_BASE_URL  = opsional, override base URL (default live https://api.mayar.id/hl/v1, sandbox https://api.mayar.club/hl/v1)
+ *   MAYAR_BASE_URL  = opsional, override base URL (default live https://api.mayar.id/hl/v1, sandbox https://api.mayar.io/hl/v1, sesuai dokumentasi invoice Mayar)
  *   WEBHOOK_TOKEN   = opsional, string acak; daftarkan webhook sebagai <WEB_APP_URL>?token=<WEBHOOK_TOKEN>
  * Status pembayaran SELALU diverifikasi ulang ke API Mayar; isi webhook tidak dipercaya mentah-mentah.
  */
@@ -11,7 +11,7 @@
 function mayarBase_() {
   var override = prop('MAYAR_BASE_URL');
   if (override) return override.replace(/\/$/, '');
-  return prop('MAYAR_MODE') === 'sandbox' ? 'https://api.mayar.club/hl/v1' : 'https://api.mayar.id/hl/v1';
+  return prop('MAYAR_MODE') === 'sandbox' ? 'https://api.mayar.io/hl/v1' : 'https://api.mayar.id/hl/v1';
 }
 
 function mayarMode_() { return prop('MAYAR_MODE') || 'mock'; }

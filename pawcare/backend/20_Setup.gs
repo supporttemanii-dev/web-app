@@ -69,10 +69,40 @@ function setup() {
   }
   props.deleteProperty('ADMIN_PASSWORD'); // jangan simpan password di properti
 
+  migrate_();
+  props.setProperty('SCHEMA_VERSION', SCHEMA_VERSION);
+
   installTriggers();
   Logger.log('Setup selesai. Spreadsheet: ' + ss.getUrl());
   Logger.log('WEBHOOK_TOKEN: ' + props.getProperty('WEBHOOK_TOKEN') + ' → URL webhook Mayar: <WEB_APP_URL>?token=<WEBHOOK_TOKEN>');
   return ss.getUrl();
+}
+
+/**
+ * Migrasi data dari versi sebelumnya (aman dijalankan berulang):
+ * - Mitra: kolom types & onboardingStatus (mitra lama terverifikasi tetap 'verified').
+ * - Hewan: nomor ID 14 digit untuk kode lama 8 karakter.
+ */
+function migrate_() {
+  var n = { partners: 0, pets: 0 };
+  dbAll('Partners').forEach(function (p) {
+    var patch = {};
+    if (!Array.isArray(p.types) || !p.types.length) patch.types = [p.type];
+    if (!p.onboardingStatus) patch.onboardingStatus = bool(p.verified) ? 'verified' : 'draft';
+    if (!p.legalData) patch.legalData = {};
+    if (!p.verification) patch.verification = {};
+    if (Object.keys(patch).length) { dbUpdate('Partners', p.id, patch); n.partners++; }
+  });
+  var users = {};
+  dbAll('Users').forEach(function (u) { users[u.id] = u; });
+  dbAll('Pets').forEach(function (p) {
+    if (/^(?:[A-Z]{3}-)?\d{14}$/.test(String(p.shareCode || ''))) return;
+    if (!isLocalId(p.id)) return; // hewan tamu dari kota lain: nomornya milik kota asal
+    dbUpdate('Pets', p.id, { shareCode: newPetNo_(p, (users[p.ownerId] || {}).city) });
+    n.pets++;
+  });
+  if (n.partners || n.pets) Logger.log('Migrasi: ' + n.partners + ' mitra, ' + n.pets + ' nomor ID hewan diperbarui');
+  return n;
 }
 
 function installTriggers() {

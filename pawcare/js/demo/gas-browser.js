@@ -143,6 +143,11 @@
         window.dbUpdate('Settings', 'frontendUrl', { value: location.origin + location.pathname });
         store.set('sheets', sheets);
         store.set('seeded', true);
+        store.set('schema', window.SCHEMA_VERSION);
+      } else if (store.get('schema', '') !== window.SCHEMA_VERSION) {
+        // data demo dari versi lama di perangkat ini: tambah sheet/kolom baru & migrasi data
+        try { window._DB = {}; window._SETTINGS = null; window.setup(); store.set('sheets', sheets); store.set('schema', window.SCHEMA_VERSION); }
+        catch (e) { console.warn('Migrasi demo gagal, data demo direset', e); this.reset(); return; }
       }
       // jalankan pekerjaan harian sekali per hari (pengingat, auto-selesai pesanan)
       const today = new Date().toISOString().slice(0, 10);

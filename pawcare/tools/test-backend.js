@@ -316,6 +316,19 @@ bad(emu.call('consult.accept', { id: c4 }, vet), 'too early', /Belum waktunya/);
 exec(`dbUpdate('Consultations', '${c4}', { scheduledAt: new Date(Date.now() - 1000).toISOString() })`);
 assert(ok(emu.call('consult.queue', {}, vet), 'q sched due').offers.some(c => c.id === c4), 'tawaran aktif saat slot tiba');
 bad(emu.call('consult.create', { petId: mochi.id, complaint: 'x', consent: true, scheduledAt: '2020-01-01T00:00:00Z' }, owner), 'past slot', /lewat/);
+// migrasi data lama: kode hewan 8 karakter & mitra tanpa types → setup() memperbarui
+exec(`dbUpdate('Pets', '${mochi.id}', { shareCode: 'AB12CD34' }); dbUpdate('Partners', '${ayu.id}', { types: '', onboardingStatus: '' })`);
+assert(ok(emu.call('pets.scan', { code: 'AB12CD34' }, clinic), 'legacy code lookup').pet, 'kode lama tetap bisa dicari');
+emu.run('setup');
+const mig = ok(emu.call('pets.get', { id: mochi.id }, owner), 'after migrate').pet;
+assert(/^5171\d{10}$/.test(mig.shareCode) && exec(`luhnValid_('${mig.shareCode}')`), 'nomor 14 digit setelah migrasi');
+const ayuM = exec(`dbFind('Partners', '${ayu.id}')`);
+assert(ayuM.types[0] === 'vet' && ayuM.onboardingStatus === 'verified', 'mitra lama terverifikasi tetap verified');
+// (e) konsultasi lama (sebelum v1.4): partnerId terisi, tanpa stage → tetap tampil & bisa diterima
+const legacy = exec(`dbInsert('Consultations', { ownerId: '${mochi.ownerId}', petId: '${mochi.id}', partnerId: '${ayu.id}', status: 'waiting', complaint: 'lama', amount: 0, discount: 0 }).id`);
+const ql = ok(emu.call('consult.queue', {}, vet), 'legacy queue');
+assert(ql.offers.some(c => c.id === legacy && c.offerSecondsLeft === null), 'konsultasi lama tampil di antrean');
+ok(emu.call('consult.accept', { id: legacy }, vet), 'accept legacy');
 
 // ---------- sandbox Mayar + webhook ----------
 emu.state.props.MAYAR_MODE = 'sandbox';
@@ -324,7 +337,7 @@ const slot2 = ok(emu.call('schedules.list', { partnerId: klinik.id, serviceId: s
 const live = ok(emu.call('bookings.create', { partnerId: klinik.id, serviceId: svc.id, scheduleId: slot2.id, petId: mochi.id, consent: true }, owner), 'booking sandbox');
 assert(/myr\.id/.test(live.payment.link), 'mayar link');
 const call = emu.state.mayar.calls[0];
-assert(/api\.mayar\.club\/hl\/v1\/invoice\/create/.test(call.url) && call.auth === 'Bearer test-key');
+assert(/api\.mayar\.io\/hl\/v1\/invoice\/create/.test(call.url) && call.auth === 'Bearer test-key');
 bad(emu.call('payments.mockPay', { id: live.payment.id }, owner), 'no mock in sandbox', /mock/);
 const inv = Object.values(emu.state.mayar.invoices)[0];
 // webhook dengan token salah diabaikan

@@ -89,5 +89,8 @@ var CATEGORY_COMMISSION = {
   vaccine: 'commission_vaccine', lab: 'commission_lab', shop: 'commission_shop', event: 'commission_event'
 };
 
+/** Naikkan bila skema/data perlu dimigrasi; setup() & mode demo memakainya. */
+var SCHEMA_VERSION = '1.4';
+
 var PARTNER_TYPES = ['vet', 'clinic', 'groomer', 'hotel', 'shop', 'pharmacy', 'lab'];
 var ROLES = ['owner', 'partner', 'admin'];

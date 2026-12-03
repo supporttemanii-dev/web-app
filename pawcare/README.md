@@ -65,6 +65,7 @@ js/demo/                                  Mode demo: backend berjalan di browser
 js/vendor/qrcode.js, jsqr.js               Pustaka QR: pembuat (MIT) & pemindai kamera (Apache-2.0)
 icons/                                    Ikon aplikasi
 backend/                                  Kode Google Apps Script (database Google Sheets)
+dist/PawCare-Backend.gs                   Seluruh backend dalam satu file, untuk ditempel ke Apps Script
 backend-master/                           Master/command center untuk mode multi-kota
 docs/                                     Panduan setup & multi-kota
 tools/                                    Emulator Apps Script, tes otomatis, server dev, skrip deploy
@@ -73,10 +74,11 @@ tools/                                    Emulator Apps Script, tes otomatis, se
 ## Untuk pengembang
 
 ```bash
-npm test                          # 210 pemeriksaan satu server + 77 lintas kota (tanpa akun Google)
+npm test                          # 214 pemeriksaan satu server + 77 lintas kota (tanpa akun Google)
 node tools/dev-server.js          # http://localhost:8080 — backend lewat emulator Node
 MULTI=1 node tools/dev-server.js  # master + Denpasar + Makassar, command center di #/master
 node tools/build-demo.js          # WAJIB setelah mengubah backend/: perbarui js/demo/backend.js
+node tools/bundle-backend.js      # WAJIB setelah mengubah backend/: perbarui dist/PawCare-Backend.gs
 python3 tools/ui_features.py      # uji UI registrasi mitra, kartu ID, dispatch 30 detik (server :8090)
 python3 tools/responsive_audit.py # audit tampilan di 9 ukuran layar (320px–1440px); butuh: python3 -m http.server 8090
 ```

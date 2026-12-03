@@ -179,6 +179,8 @@ function consult_queue(ctx) {
     else if (c.stage === 'offered' && c.requestedPartnerId === me.id) offers.push(consultView_(c));
     else if (c.stage === 'broadcast' && eligibleVet_(me, c, species)) open.push(consultView_(c));
   });
+  // konsultasi dari versi sebelum dispatch (partnerId sudah terisi, belum diterima)
+  dbAll('Consultations', function (c) { return c.status === 'waiting' && c.partnerId === me.id && !c.stage; }).forEach(function (c) { offers.push(consultView_(c)); });
   var mine = newest(dbAll('Consultations', function (c) { return c.partnerId === me.id && c.status === 'active'; })).map(consultView_);
   return { online: bool(me.online), offers: offers, open: newest(open), scheduled: scheduled, active: mine, serverTime: nowIso() };
 }
