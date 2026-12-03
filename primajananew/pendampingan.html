@@ -1,0 +1,1857 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Primajana</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+<script src="https://unpkg.com/lucide@latest"></script>
+
+<style>
+
+/* =========================================
+GLOBAL
+========================================= */
+
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+}
+
+html{
+    scroll-behavior:smooth;
+}
+
+body{
+
+    font-family:'Poppins',sans-serif;
+
+    background:
+    radial-gradient(
+    circle at top left,
+    #0d53ff 0%,
+    #00145a 45%,
+    #000f47 100%
+    );
+
+    color:#ffffff;
+
+    overflow-x:hidden;
+
+    -webkit-font-smoothing:antialiased;
+    text-rendering:optimizeLegibility;
+
+}
+
+/* =========================================
+GLOBAL IMAGE
+========================================= */
+
+img{
+
+    display:block;
+
+    max-width:100%;
+
+    image-rendering:auto;
+
+    backface-visibility:hidden;
+
+    transform:translateZ(0);
+
+}
+
+/* =========================================
+CONTAINER
+========================================= */
+
+.container{
+
+    width:92%;
+    max-width:1320px;
+
+    margin:auto;
+
+}
+
+/* =========================================
+BACKGROUND GLOW
+========================================= */
+
+.bg-light{
+
+    position:fixed;
+
+    width:900px;
+    height:900px;
+
+    top:-420px;
+    right:-250px;
+
+    border-radius:50%;
+
+    background:
+    radial-gradient(
+    circle,
+    rgba(0,162,255,.14),
+    transparent 70%
+    );
+
+    z-index:-1;
+
+    pointer-events:none;
+
+    filter:blur(10px);
+
+}
+
+/* =========================================
+NAVBAR
+========================================= */
+
+nav{
+
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+
+    padding:28px 0;
+
+}
+
+/* =========================================
+LOGO
+========================================= */
+
+.logo-wrapper{
+
+    display:flex;
+    align-items:center;
+    gap:16px;
+
+}
+
+.logo-box{
+
+    width:48px;
+    height:48px;
+
+    border-radius:14px;
+
+    display:flex;
+    align-items:center;
+    justify-content:center;
+
+    background:
+    linear-gradient(
+    145deg,
+    #4ca2ff,
+    #003bdb
+    );
+
+    box-shadow:
+    0 0 25px rgba(0,132,255,.35);
+
+}
+
+.logo-box i{
+
+    width:24px;
+    height:24px;
+
+}
+
+.logo-text h1{
+
+    font-size:20px;
+    font-weight:800;
+    line-height:1;
+
+}
+
+.logo-text span{
+
+    font-size:12px;
+    opacity:.8;
+
+}
+
+/* =========================================
+BUTTON
+========================================= */
+
+.contact-btn{
+
+    position:relative;
+
+    display:inline-flex;
+    align-items:center;
+    gap:10px;
+
+    padding:14px 24px;
+
+    border-radius:16px;
+
+    background:
+    linear-gradient(
+    145deg,
+    #00d26a,
+    #00a94f
+    );
+
+    color:#fff;
+
+    text-decoration:none;
+
+    font-weight:600;
+
+    overflow:hidden;
+
+    transition:
+    transform .35s ease,
+    box-shadow .35s ease;
+
+    box-shadow:
+    0 10px 25px rgba(0,0,0,.22),
+    0 0 24px rgba(0,255,128,.18);
+
+}
+
+.contact-btn:hover{
+
+    transform:
+    translateY(-3px);
+
+    box-shadow:
+    0 16px 32px rgba(0,0,0,.28),
+    0 0 34px rgba(0,255,128,.35);
+
+}
+
+.contact-btn::before{
+
+    content:"";
+
+    position:absolute;
+
+    inset:0;
+
+    background:
+    linear-gradient(
+    115deg,
+    transparent,
+    rgba(255,255,255,.18),
+    transparent
+    );
+
+    transform:
+    translateX(-140%)
+    skewX(-18deg);
+
+    transition:1s;
+
+}
+
+.contact-btn:hover::before{
+
+    transform:
+    translateX(180%)
+    skewX(-18deg);
+
+}
+
+/* =========================================
+HERO
+========================================= */
+
+.hero-pendampingan{
+
+    position:relative;
+
+    overflow:hidden;
+
+    padding:
+    80px 24px 70px;
+
+    border-radius:40px;
+
+    background:
+    linear-gradient(
+    135deg,
+    #0052d9 0%,
+    #0046c0 40%,
+    #0038a8 100%
+    );
+
+}
+
+/* =========================================
+GLOW
+========================================= */
+
+.hero-glow{
+
+    position:absolute;
+
+    border-radius:50%;
+
+    filter:blur(90px);
+
+    opacity:.22;
+
+}
+
+.glow-1{
+
+    width:350px;
+    height:350px;
+
+    background:#4da3ff;
+
+    top:-100px;
+    left:-100px;
+
+}
+
+.glow-2{
+
+    width:300px;
+    height:300px;
+
+    background:#1f7dff;
+
+    bottom:-120px;
+    right:-100px;
+
+}
+
+/* =========================================
+HERO CONTAINER
+========================================= */
+
+.hero-container{
+
+    position:relative;
+    z-index:2;
+
+    max-width:1300px;
+
+    margin:auto;
+
+}
+
+/* =========================================
+GRID
+========================================= */
+
+.hero-grid{
+
+    display:grid;
+
+    grid-template-columns:
+    1.1fr .9fr;
+
+    align-items:center;
+
+    gap:40px;
+
+}
+
+/* =========================================
+CONTENT
+========================================= */
+
+.hero-content{
+
+    position:relative;
+    z-index:3;
+
+}
+
+.hero-badge{
+
+    display:inline-flex;
+    align-items:center;
+
+    padding:
+    14px 26px;
+
+    border-radius:999px;
+
+    background:
+    rgba(255,255,255,.14);
+
+    border:
+    1px solid rgba(255,255,255,.12);
+
+    backdrop-filter:blur(12px);
+
+    font-size:15px;
+    font-weight:700;
+
+    margin-bottom:28px;
+
+}
+
+.hero-content h1{
+
+    font-size:64px;
+    line-height:1.08;
+    font-weight:800;
+
+    margin-bottom:24px;
+
+    letter-spacing:-1.5px;
+
+}
+
+.hero-content p{
+
+    max-width:760px;
+
+    font-size:24px;
+    line-height:1.8;
+
+    color:
+    rgba(255,255,255,.9);
+
+}
+
+/* =========================================
+HERO IMAGE
+========================================= */
+
+.hero-image{
+
+    position:relative;
+
+    display:flex;
+    align-items:center;
+    justify-content:center;
+
+    isolation:isolate;
+
+}
+
+.hero-image::before{
+
+    content:"";
+
+    position:absolute;
+
+    width:75%;
+    height:75%;
+
+    border-radius:50%;
+
+    background:
+    radial-gradient(
+    circle,
+    rgba(255,255,255,.18),
+    rgba(0,132,255,.18),
+    transparent 70%
+    );
+
+    filter:blur(40px);
+
+    animation:
+    pulseGlow 5s ease-in-out infinite;
+
+}
+
+.hero-image img{
+
+    position:relative;
+    z-index:2;
+
+    width:100%;
+    max-width:760px;
+
+    object-fit:contain;
+
+    animation:
+    floatingHero 5s ease-in-out infinite;
+
+    filter:
+
+    drop-shadow(
+    0 35px 60px rgba(0,0,0,.35)
+    )
+
+    drop-shadow(
+    0 0 25px rgba(80,170,255,.3)
+    );
+
+}
+
+/* =========================================
+PROCESS SECTION
+========================================= */
+
+.process-wrapper{
+
+    margin-top:70px;
+
+    padding:
+    45px 35px;
+
+    border-radius:34px;
+
+    background:
+    rgba(255,255,255,.05);
+
+    backdrop-filter:blur(15px);
+
+    border:
+    1px solid rgba(255,255,255,.08);
+
+    box-shadow:
+    0 10px 40px rgba(0,0,0,.15);
+
+}
+
+.process-title{
+
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:24px;
+
+    margin-bottom:55px;
+
+}
+
+.process-title span{
+
+    width:70px;
+    height:2px;
+
+    background:
+    rgba(255,255,255,.55);
+
+}
+
+.process-title h2{
+
+    font-size:42px;
+    font-weight:800;
+
+    color:#fff;
+
+}
+
+/* =========================================
+PROCESS GRID
+========================================= */
+
+.process-grid{
+
+    display:grid;
+
+    grid-template-columns:
+    repeat(5,1fr);
+
+    gap:26px;
+
+}
+
+/* =========================================
+PROCESS CARD FIX
+========================================= */
+
+.process-card{
+
+    position:relative;
+
+    overflow:visible;
+
+    padding:
+    90px 22px 32px;
+
+    border-radius:28px;
+
+    text-align:center;
+
+    background:
+    rgba(255,255,255,.03);
+
+    border:
+    1px solid rgba(255,255,255,.10);
+
+    transition:
+    transform .45s ease,
+    box-shadow .45s ease,
+    border-color .45s ease;
+
+    isolation:isolate;
+
+}
+
+.process-card::before{
+
+    content:"";
+
+    position:absolute;
+
+    inset:0;
+
+    border-radius:inherit;
+
+    background:
+    linear-gradient(
+    120deg,
+    transparent,
+    rgba(255,255,255,.05),
+    transparent
+    );
+
+    transform:
+    translateX(-150%);
+
+    animation:
+    shimmerMove 7s linear infinite;
+
+}
+
+.process-card:hover{
+
+    transform:
+    translateY(-8px);
+
+    border-color:
+    rgba(120,190,255,.4);
+
+    box-shadow:
+
+    0 18px 40px rgba(0,0,0,.22),
+
+    0 0 20px rgba(120,190,255,.15);
+
+}
+
+/* =========================================
+PROCESS IMAGE
+========================================= */
+
+.process-card img{
+
+    position:relative;
+    z-index:2;
+
+    width:130px;
+    height:130px;
+
+    margin:
+    0 auto 26px;
+
+    object-fit:contain;
+
+    animation:
+    floatingCard 4s ease-in-out infinite;
+
+    filter:
+
+    drop-shadow(
+    0 18px 30px rgba(0,0,0,.28)
+    )
+
+    drop-shadow(
+    0 0 18px rgba(90,180,255,.28)
+    );
+
+    transition:
+    transform .45s ease;
+
+}
+
+.process-card:hover img{
+
+    transform:
+    scale(1.08)
+    translateY(-6px);
+
+}
+
+.process-card h3{
+
+    position:relative;
+    z-index:2;
+
+    font-size:22px;
+    line-height:1.5;
+    font-weight:700;
+
+}
+
+/* =========================================
+STEP BADGE FIX
+========================================= */
+
+.step-badge{
+
+    position:absolute;
+
+    top:-30px;
+    left:50%;
+
+    transform:
+    translateX(-50%);
+
+    width:68px;
+    height:68px;
+
+    border-radius:50%;
+
+    display:flex;
+    align-items:center;
+    justify-content:center;
+
+    background:
+    linear-gradient(
+    180deg,
+    #66a8ff,
+    #2d7dff
+    );
+
+    box-shadow:
+
+    0 12px 25px rgba(0,0,0,.25),
+
+    0 0 20px rgba(90,170,255,.35);
+
+    font-size:30px;
+    font-weight:800;
+
+    z-index:10;
+
+}
+
+/* =========================================
+LAYANAN
+========================================= */
+
+.layanan-pendampingan{
+
+    margin-top:40px;
+
+    padding:
+    50px 20px 70px;
+
+    border-radius:40px;
+
+    background:
+    linear-gradient(
+    135deg,
+    #0052d9,
+    #0042b8
+    );
+
+}
+
+.layanan-container{
+
+    max-width:1400px;
+
+    margin:auto;
+
+}
+
+.layanan-title{
+
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:22px;
+
+    margin-bottom:35px;
+
+}
+
+.layanan-title span{
+
+    width:80px;
+    height:2px;
+
+    background:
+    rgba(255,255,255,.5);
+
+}
+
+.layanan-title h2{
+
+    font-size:40px;
+    font-weight:800;
+
+}
+
+/* =========================================
+LAYANAN GRID
+========================================= */
+
+.layanan-grid{
+
+    display:grid;
+
+    grid-template-columns:
+    repeat(4,1fr);
+
+    gap:18px;
+
+}
+
+/* =========================================
+LAYANAN CARD
+========================================= */
+
+.layanan-card{
+
+    position:relative;
+
+    overflow:hidden;
+
+    display:flex;
+    align-items:center;
+    gap:18px;
+
+    padding:
+    24px 22px;
+
+    border-radius:24px;
+
+    background:
+    rgba(255,255,255,.04);
+
+    border:
+    1px solid rgba(255,255,255,.10);
+
+    transition:
+    transform .45s ease,
+    box-shadow .45s ease,
+    border-color .45s ease;
+
+    isolation:isolate;
+
+}
+
+.layanan-card::before{
+
+    content:"";
+
+    position:absolute;
+
+    inset:0;
+
+    background:
+    linear-gradient(
+    120deg,
+    transparent,
+    rgba(255,255,255,.05),
+    transparent
+    );
+
+    transform:
+    translateX(-150%);
+
+    animation:
+    shimmerMove 7s linear infinite;
+
+}
+
+.layanan-card:hover{
+
+    transform:
+    translateY(-6px);
+
+    border-color:
+    rgba(120,190,255,.45);
+
+    box-shadow:
+    0 18px 40px rgba(0,0,0,.22);
+
+}
+
+/* =========================================
+LAYANAN IMAGE
+========================================= */
+
+.layanan-card img{
+
+    position:relative;
+    z-index:2;
+
+    width:110px;
+    height:110px;
+
+    flex-shrink:0;
+
+    object-fit:contain;
+
+    animation:
+    floatingCard 4.5s ease-in-out infinite;
+
+    filter:
+
+    drop-shadow(
+    0 16px 28px rgba(0,0,0,.28)
+    )
+
+    drop-shadow(
+    0 0 16px rgba(110,190,255,.28)
+    );
+
+    transition:
+    transform .45s ease;
+
+}
+
+.layanan-card:hover img{
+
+    transform:
+    scale(1.08)
+    translateY(-6px);
+
+}
+
+.layanan-card .service-icon{
+    position:relative;
+    z-index:2;
+    width:76px;
+    height:76px;
+    flex-shrink:0;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    color:#9fcaff;
+    background:rgba(255,255,255,.09);
+    border:1px solid rgba(255,255,255,.14);
+    border-radius:20px;
+}
+.layanan-card .service-icon i{
+    width:38px;
+    height:38px;
+}
+
+
+/* =========================================
+LAYANAN CONTENT
+========================================= */
+
+.layanan-content{
+
+    position:relative;
+    z-index:2;
+
+    flex:1;
+
+}
+
+.layanan-content h3{
+
+    font-size:18px;
+    line-height:1.45;
+    font-weight:700;
+
+    margin-bottom:10px;
+
+}
+
+
+
+.layanan-content a{
+
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+
+    padding:
+    10px 24px;
+
+    border-radius:14px;
+
+    background:
+    linear-gradient(
+    180deg,
+    #ffd84d,
+    #f5c41f
+    );
+
+    color:#222;
+
+    text-decoration:none;
+
+    font-size:15px;
+    font-weight:700;
+
+    transition:.3s ease;
+
+}
+
+.layanan-content a:hover{
+
+    transform:
+    translateY(-2px);
+
+}
+
+/* =========================================
+CTA
+========================================= */
+
+.cta-admin{
+
+    margin-top:32px;
+
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+
+    gap:30px;
+
+    padding:
+    35px 40px;
+
+    border-radius:32px;
+
+    background:
+    linear-gradient(
+    135deg,
+    #005eff,
+    #0050db
+    );
+
+}
+
+.cta-left{
+
+    display:flex;
+    align-items:center;
+    gap:25px;
+
+}
+
+.cta-left img{
+
+    width:180px;
+
+    object-fit:contain;
+
+    animation:
+    floatingHero 5s ease-in-out infinite;
+
+}
+
+.cta-left h3{
+
+    font-size:42px;
+    line-height:1.2;
+    font-weight:800;
+
+    margin-bottom:12px;
+
+}
+
+.cta-left p{
+
+    font-size:22px;
+    line-height:1.7;
+
+    color:
+    rgba(255,255,255,.9);
+
+}
+
+.cta-btn{
+
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    gap:12px;
+
+    padding:
+    22px 34px;
+
+    border-radius:22px;
+
+    background:#fff;
+
+    color:#0d47c7;
+
+    text-decoration:none;
+
+    font-size:24px;
+    font-weight:800;
+
+    white-space:nowrap;
+
+    transition:.3s ease;
+
+}
+
+.cta-btn:hover{
+
+    transform:
+    translateY(-3px);
+
+}
+
+/* =========================================
+FOOTER
+========================================= */
+
+footer{
+
+    margin-top:50px;
+
+    text-align:center;
+
+    padding:28px;
+
+    border-top:
+    1px solid rgba(255,255,255,.08);
+
+    background:
+    rgba(0,0,0,.15);
+
+    font-size:14px;
+
+    opacity:.8;
+
+}
+
+/* =========================================
+ANIMATION
+========================================= */
+
+@keyframes floatingHero{
+
+    0%,100%{
+        transform:translateY(0px);
+    }
+
+    50%{
+        transform:translateY(-14px);
+    }
+
+}
+
+@keyframes floatingCard{
+
+    0%,100%{
+        transform:translateY(0px);
+    }
+
+    50%{
+        transform:translateY(-8px);
+    }
+
+}
+
+@keyframes pulseGlow{
+
+    0%,100%{
+        opacity:.55;
+        transform:scale(1);
+    }
+
+    50%{
+        opacity:.9;
+        transform:scale(1.04);
+    }
+
+}
+
+@keyframes shimmerMove{
+
+    0%{
+
+        transform:
+        translateX(-150%)
+        skewX(-18deg);
+
+    }
+
+    100%{
+
+        transform:
+        translateX(180%)
+        skewX(-18deg);
+
+    }
+
+}
+
+/* =========================================
+RESPONSIVE
+========================================= */
+
+@media(max-width:1200px){
+
+    .process-grid{
+        grid-template-columns:repeat(3,1fr);
+    }
+
+    .layanan-grid{
+        grid-template-columns:repeat(3,1fr);
+    }
+
+}
+
+@media(max-width:992px){
+
+    .hero-grid{
+        grid-template-columns:1fr;
+        text-align:center;
+    }
+
+    .hero-content h1{
+        font-size:52px;
+    }
+
+    .hero-content p{
+        margin:auto;
+    }
+
+    .process-grid{
+        grid-template-columns:repeat(2,1fr);
+    }
+
+    .layanan-grid{
+        grid-template-columns:repeat(2,1fr);
+    }
+
+    .cta-admin{
+        flex-direction:column;
+    }
+
+    .cta-left{
+        flex-direction:column;
+        text-align:center;
+    }
+
+}
+
+@media(max-width:768px){
+
+    nav{
+        flex-direction:column;
+        gap:18px;
+    }
+
+    .hero-pendampingan{
+        padding:70px 18px 50px;
+        border-radius:24px;
+    }
+
+    .hero-content h1{
+        font-size:40px;
+    }
+
+    .hero-content p{
+        font-size:18px;
+    }
+
+    .process-title h2,
+    .layanan-title h2{
+        font-size:30px;
+    }
+
+    .process-grid,
+    .layanan-grid{
+        grid-template-columns:1fr;
+    }
+
+    .process-card img{
+        width:100px;
+        height:100px;
+    }
+
+    .layanan-card{
+        flex-direction:column;
+        text-align:center;
+    }
+
+    .layanan-card img{
+        width:90px;
+        height:90px;
+    }
+
+    .cta-left h3{
+        font-size:32px;
+    }
+
+    .cta-left p{
+        font-size:18px;
+    }
+
+    .cta-btn{
+        width:100%;
+    }
+
+}
+
+@media(max-width:480px){
+
+    .logo-text h1{
+        font-size:16px;
+    }
+
+    .hero-content h1{
+        font-size:34px;
+    }
+
+    .hero-content p{
+        font-size:16px;
+    }
+
+    .process-card h3{
+        font-size:18px;
+    }
+
+    
+
+</style>
+
+</head>
+
+<body>
+
+<div class="bg-light"></div>
+
+<div class="container">
+
+<!-- NAVBAR -->
+<nav>
+
+<div class="logo-wrapper">
+
+<div class="logo-box">
+<i data-lucide="box"></i>
+</div>
+
+<div class="logo-text">
+<h1>PRIMAJANA</h1>
+<span>Solusi Cerdas, Hasil Nyata</span>
+</div>
+
+</div>
+
+<a href="https://wa.me/+6285935201571" class="contact-btn">
+<i data-lucide="send"></i>
+Hubungi Kami
+</a>
+
+</nav>
+
+<!-- =========================================
+HERO HEADER PRIMAJANA PENDAMPINGAN
+STYLE MIRIP DESIGN REFERENSI
+========================================= -->
+
+<section class="hero-pendampingan">
+
+  <!-- BACKGROUND DECORATION -->
+  <div class="hero-glow glow-1"></div>
+  <div class="hero-glow glow-2"></div>
+
+  <div class="hero-container">
+
+    <!-- =========================
+    HERO TOP
+    ========================== -->
+    <div class="hero-grid">
+
+      <!-- LEFT CONTENT -->
+      <div class="hero-content">
+
+        <div class="hero-badge">
+          PRIMAJANA PENDAMPINGAN
+        </div>
+
+        <h1>
+          Wujudkan Project Terbaikmu
+          Bersama Mentor Profesional
+        </h1>
+
+        <p>
+          Primajana Pendampingan siap membantu Anda dari awal
+          hingga hasil akhir dengan bimbingan mentor berpengalaman.
+        </p>
+
+      </div>
+
+      <!-- RIGHT IMAGE -->
+      <div class="hero-image">
+
+        <img
+          src="https://res.cloudinary.com/djexglfns/image/upload/v1778071180/ChatGPT_Image_May_6_2026_08_38_45_PM_1_rmj23z.png"
+          alt="Hero Primajana"
+        >
+
+      </div>
+
+    </div>
+
+
+    <!-- =========================
+    PROCESS SECTION
+    ========================== -->
+
+    <div class="process-wrapper">
+
+      <div class="process-title">
+        <span></span>
+        <h2>Bagaimana Prosesnya ?</h2>
+        <span></span>
+      </div>
+
+      <div class="process-grid">
+
+        <!-- STEP 1 -->
+        <div class="process-card">
+
+          <div class="step-badge">1</div>
+
+          <img
+            src="https://res.cloudinary.com/djexglfns/image/upload/v1778071521/ChatGPT_Image_May_6_2026_08_43_52_PM_2_lvencl.png"
+            alt="Info layanan"
+          >
+
+          <h3>
+            Infokan layanan
+            yang ingin diikuti
+          </h3>
+
+        </div>
+
+
+        <!-- STEP 2 -->
+        <div class="process-card">
+
+          <div class="step-badge">2</div>
+
+          <img
+            src="https://res.cloudinary.com/djexglfns/image/upload/v1778071771/ChatGPT_Image_May_6_2026_08_48_25_PM_1_xxk2ys.png"
+            alt="Diskusi mentor"
+          >
+
+          <h3>
+            Diskusi chat
+            dengan mentor
+          </h3>
+
+        </div>
+
+
+        <!-- STEP 3 -->
+        <div class="process-card">
+
+          <div class="step-badge">3</div>
+
+          <img
+            src="https://res.cloudinary.com/djexglfns/image/upload/v1778071994/ChatGPT_Image_May_6_2026_08_52_41_PM_1_b2ymzp.png"
+            alt="Pengerjaan"
+          >
+
+          <h3>
+            Pengerjaan
+            didampingi mentor
+            sampai selesai
+          </h3>
+
+        </div>
+
+
+        <!-- STEP 4 -->
+        <div class="process-card">
+
+          <div class="step-badge">4</div>
+
+          <img
+            src="https://res.cloudinary.com/djexglfns/image/upload/v1778072239/ChatGPT_Image_May_6_2026_08_56_37_PM_1_d67xxp.png"
+            alt="Finalisasi"
+          >
+
+          <h3>
+            Finalisasi
+            project
+          </h3>
+
+        </div>
+
+
+        <!-- STEP 5 -->
+        <div class="process-card">
+
+          <div class="step-badge">5</div>
+
+          <img
+            src="https://cdn-icons-png.flaticon.com/512/190/190411.png"
+            alt="Selesai"
+          >
+
+          <h3>
+            Hasil akhir
+            selesai
+          </h3>
+
+        </div>
+
+      </div>
+
+    </div>
+
+  </div>
+
+</section>
+
+
+<!-- =========================================
+LAYANAN PRIMAJANA PENDAMPINGAN
+STYLE MIRIP REFERENSI
+========================================= -->
+
+<section class="layanan-pendampingan">
+
+  <div class="layanan-container">
+
+    <!-- TITLE -->
+    <div class="layanan-title">
+
+      <span></span>
+
+      <h2>
+        Layanan Primajana Pendampingan
+      </h2>
+
+      <span></span>
+
+    </div>
+
+    <!-- =====================================
+    GRID
+    ====================================== -->
+
+    <div class="layanan-grid">
+
+      <!-- ITEM -->
+      <div class="layanan-card">
+
+        <img
+          src="https://res.cloudinary.com/djexglfns/image/upload/v1778072661/ChatGPT_Image_May_6_2026_09_03_39_PM_1_kvp6bq.png"
+          alt="Esai"
+        >
+
+        <div class="layanan-content">
+
+          <h3>Esai untuk Lomba</h3>
+<a href="https://wa.me/+6285935201571">
+            Order
+          </a>
+
+        </div>
+
+      </div>
+
+      <!-- ITEM -->
+      <div class="layanan-card">
+
+        <img
+          src="https://res.cloudinary.com/djexglfns/image/upload/v1778072939/ChatGPT_Image_May_6_2026_09_08_11_PM_1_qosfei.png"
+          alt="KTI"
+        >
+
+        <div class="layanan-content">
+
+          <h3>
+            Karya Tulis
+            Ilmiah (KTI)
+          </h3>
+<a href="https://wa.me/+6285935201571">
+            Order
+          </a>
+
+        </div>
+
+      </div>
+
+      <!-- ITEM -->
+      <div class="layanan-card">
+
+        <img
+          src="https://res.cloudinary.com/djexglfns/image/upload/v1778074187/ChatGPT_Image_May_6_2026_09_29_12_PM_1_lhbsa2.png"
+          alt="PKM"
+        >
+
+        <div class="layanan-content">
+
+          <h3>
+            Program Kreativitas
+            Mahasiswa (PKM)
+          </h3>
+<a href="https://wa.me/+6285935201571">
+            Order
+          </a>
+
+        </div>
+
+      </div>
+
+      <!-- ITEM -->
+      <div class="layanan-card">
+
+        <img
+          src="https://res.cloudinary.com/djexglfns/image/upload/v1778074413/ChatGPT_Image_May_6_2026_09_32_51_PM_1_jx2i7j.png"
+          alt="OPSI"
+        >
+
+        <div class="layanan-content">
+
+          <h3>
+            Olimpiade Penelitian
+            Siswa Indonesia (OPSI)
+          </h3>
+<a href="https://wa.me/+6285935201571">
+            Order
+          </a>
+
+        </div>
+
+      </div>
+
+      <!-- ITEM -->
+      <div class="layanan-card">
+
+        <img
+          src="https://res.cloudinary.com/djexglfns/image/upload/v1778074660/ChatGPT_Image_May_6_2026_09_37_02_PM_1_vaxyps.png"
+          alt="Festival"
+        >
+
+        <div class="layanan-content">
+
+          <h3>
+            Festival Inovasi &
+            Kewirausahaan
+          </h3>
+<a href="https://wa.me/+6285935201571">
+            Order
+          </a>
+
+        </div>
+
+      </div>
+
+
+
+
+      <!-- LAYANAN AKADEMIK -->
+      <div class="layanan-card">
+        <div class="service-icon"><i data-lucide="graduation-cap"></i></div>
+        <div class="layanan-content">
+          <h3>Pendampingan Skripsi</h3>
+          <a href="https://wa.me/+6285935201571?text=Halo%20Primajana%2C%20saya%20ingin%20bertanya%20tentang%20layanan%20pendampingan%20skripsi.">Konsultasi</a>
+        </div>
+      </div>
+
+      <div class="layanan-card">
+        <div class="service-icon"><i data-lucide="book-open"></i></div>
+        <div class="layanan-content">
+          <h3>Pendampingan Thesis</h3>
+          <a href="https://wa.me/+6285935201571?text=Halo%20Primajana%2C%20saya%20ingin%20bertanya%20tentang%20layanan%20pendampingan%20thesis.">Konsultasi</a>
+        </div>
+      </div>
+
+      <div class="layanan-card">
+        <div class="service-icon"><i data-lucide="book-copy"></i></div>
+        <div class="layanan-content">
+          <h3>Pendampingan Disertasi</h3>
+          <a href="https://wa.me/+6285935201571?text=Halo%20Primajana%2C%20saya%20ingin%20bertanya%20tentang%20layanan%20pendampingan%20disertasi.">Konsultasi</a>
+        </div>
+      </div>
+
+      <div class="layanan-card">
+        <div class="service-icon"><i data-lucide="file-text"></i></div>
+        <div class="layanan-content">
+          <h3>Publikasi di Jurnal Ilmiah</h3>
+          <a href="https://wa.me/+6285935201571?text=Halo%20Primajana%2C%20saya%20ingin%20bertanya%20tentang%20layanan%20publikasi%20di%20jurnal%20ilmiah.">Konsultasi</a>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- =====================================
+    INFO BAR
+    ====================================== -->
+
+    <!-- =====================================
+    CTA
+    ====================================== -->
+
+    <div class="cta-admin">
+
+      <div class="cta-left">
+
+        <img
+          src="https://res.cloudinary.com/djexglfns/image/upload/v1778076676/ChatGPT_Image_May_6_2026_10_10_36_PM_1_bcac6t.png"
+          alt="Support"
+        >
+
+        <div>
+
+          <h3>
+            Langsung Hubungi Admin
+            Jika Ada Layanan yang Tidak Ada
+          </h3>
+
+          <p>
+            Tim kami siap membantu Anda menemukan solusi terbaik
+            sesuai kebutuhan Anda.
+          </p>
+
+        </div>
+
+      </div>
+
+      <a
+        href="https://wa.me/+6285935201571"
+        class="cta-btn"
+      >
+
+        <i data-lucide="message-circle"></i>
+
+        Hubungi Admin
+
+      </a>
+
+    </div>
+
+  </div>
+
+</section>
+
+
+
+<!-- =========================================
+SEARCH + FILTER SCRIPT
+========================================= -->
+
+<script>
+
+/* =========================
+SEARCH + FILTER
+========================= */
+
+const searchInput =
+document.getElementById(
+"serviceSearch"
+);
+
+const categoryFilter =
+document.getElementById(
+"categoryFilter"
+);
+
+const cards =
+document.querySelectorAll(
+".konsultan-card"
+);
+
+/* FILTER */
+
+function filterServices(){
+
+    const searchValue =
+    searchInput.value
+    .toLowerCase()
+    .trim();
+
+    const categoryValue =
+    categoryFilter.value;
+
+    cards.forEach(card => {
+
+        const title =
+        card.querySelector("h3")
+        .innerText
+        .toLowerCase();
+
+        const category =
+        card.dataset.category;
+
+        const matchSearch =
+        title.includes(searchValue);
+
+        const matchCategory =
+
+        categoryValue === "all" ||
+
+        category === categoryValue;
+
+        if(
+            matchSearch &&
+            matchCategory
+        ){
+
+            card.style.display =
+            "block";
+
+            setTimeout(() => {
+
+                card.style.opacity =
+                "1";
+
+                card.style.transform =
+                "translateY(0px)";
+
+            },50);
+
+        }else{
+
+            card.style.opacity =
+            "0";
+
+            card.style.transform =
+            "translateY(10px)";
+
+            setTimeout(() => {
+
+                card.style.display =
+                "none";
+
+            },200);
+
+        }
+
+    });
+
+}
+
+/* EVENTS */
+
+searchInput.addEventListener(
+"keyup",
+filterServices
+);
+
+categoryFilter.addEventListener(
+"change",
+filterServices
+);
+
+</script>
+
+
+</div>
+
+<footer>
+© 2026 PT Primajana Bagia Mesari. All rights reserved.
+</footer>
+
+<script>
+lucide.createIcons();
+</script>
+
+</body>
+</html>
